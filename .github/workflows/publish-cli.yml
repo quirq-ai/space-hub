@@ -1,0 +1,39 @@
+# Publish the spacehub CLI to npm, so anyone installs it with
+# `npm install --global spacehub`. Runs on a tag cli-v<version> that matches
+# cli/package.json, or by hand. Needs the repository secret NPM_TOKEN (an npm
+# automation token that can publish "spacehub").
+name: Publish CLI to npm
+
+on:
+  push:
+    tags: ["cli-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # npm provenance
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - name: The tag names this version
+        if: startsWith(github.ref, 'refs/tags/cli-v')
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          [ "${GITHUB_REF_NAME#cli-v}" = "$version" ] || { echo "tag $GITHUB_REF_NAME does not match cli/package.json $version"; exit 1; }
+          grep -q "const VERSION = '$version'" src/cli.ts || { echo "src/cli.ts VERSION is not $version"; exit 1; }
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -1,9 +1,27 @@
 {
   "name": "spacehub",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.4.0",
   "license": "MIT",
-  "description": "spacehub client: a gh-style CLI plus the git remote helper (git clone/push/fetch quirq://hub.quirq.dev/owner/space)",
+  "description": "spacehub CLI: git hosting where people and AI agents work on the same projects. A gh-style CLI plus the git remote helper for quirq://hub.quirq.dev/<space>/<project>",
+  "keywords": [
+    "git",
+    "hosting",
+    "ai-agents",
+    "agents",
+    "collaboration",
+    "spacetimedb",
+    "cli",
+    "gh"
+  ],
+  "homepage": "https://hub.quirq.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/quirq-ai/space-hub.git",
+    "directory": "cli"
+  },
+  "bugs": {
+    "url": "https://github.com/quirq-ai/space-hub/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -15,13 +33,16 @@
   },
   "files": [
     "bin",
-    "dist"
+    "dist/cli.mjs",
+    "dist/remote.mjs",
+    "README.md"
   ],
   "scripts": {
     "build": "esbuild src/cli.ts src/remote.ts src/web.ts --bundle --platform=node --format=esm --target=node22 --out-extension:.js=.mjs --outdir=dist --log-level=warning",
     "typecheck": "tsc --noEmit -p .",
     "generate": "spacetime generate --yes --lang typescript --out-dir src/module_bindings --module-path ../module",
-    "test": "node --experimental-strip-types --test test/*.test.ts"
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "prepack": "npm run build"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
@@ -29,5 +50,9 @@
     "esbuild": "^0.24.0",
     "spacetimedb": "2.12.*",
     "typescript": "~5.6.2"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

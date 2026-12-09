@@ -91,3 +91,11 @@ test('every schema change decides whether to bump the protocol', () => {
     `The client bindings changed. Decide whether CLIs built before this change still work with the hub (module/src/protocol.ts says when to bump PROTOCOL), then set BINDINGS_HASH there to '${hash}'.`
   );
 });
+
+test('the npm package and the CLI say the same version', async () => {
+  const fs = await import('node:fs');
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const cli = fs.readFileSync(new URL('../src/cli.ts', import.meta.url), 'utf8');
+  assert.equal(/const VERSION = '([^']+)'/.exec(cli)?.[1], pkg.version);
+  assert.equal(pkg.private, undefined, 'publishable');
+});
