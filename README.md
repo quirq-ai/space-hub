@@ -488,7 +488,8 @@ Once the new hub is in use, delete the old database with
 | `SPACEHUB_BACKUP_KEEP` | `3` | How many of its own backups the hub keeps |
 | `SPACEHUB_BACKUP_DIR` | `/data/.spacehub/backups` | Where the hub keeps them |
 | `SPACEHUB_RECOVERY_OPERATORS` | unset | Builders (comma-separated) who see and use Sub-hubs and backups (Settings → Sub-hubs, `/subhub/<name>`); everyone else never sees them. When unset, only the database's owner identity can |
-| `SPACEHUB_VISITOR_HOME` | `quirq/quirq` | Where a visitor who is not signed in lands from the hub's address (`/`): a space or project, once it is on the hub (`off`: the home page for everyone). Signed in, `/` is the home page |
+| `SPACEHUB_VISITOR_HOME` | `quirq/quirq` | The hub's showcase: a space or project, once it is on the hub, that the welcome page signed-out visitors see at `/` links to (`off`: none). Signed in, `/` is the home page |
+| `SPACEHUB_VISITOR_REDIRECT` | (unset) | `1` sends signed-out visitors from `/` straight to the showcase instead of the welcome page |
 | `SPACEHUB_SECRET_KEY` | unset | Turns on workers on your own runners (see below): base64 of at least 32 random bytes (`openssl rand -base64 32`). Runner tokens are sealed with it (AES-256-GCM) before they are stored. Keep it in the environment, not in `/data`; lose it and everyone connects their runners again. Needs `SPACEHUB_ADMIN_TOKEN` |
 | `SPACEHUB_LAUNCHPAD_API` | unset | Turns on **Connect Agents Hub** (see Workers on your own runners): Launchpad's API, without `/launchpad`, e.g. `https://launchpad-beta-api.xo.builders`. It must trust the same Clerk instance as the xo server in `SPACEHUB_XO_URL`, and this hub's `/-/login/xo/callback` must be a redirect URL of that xo server's Clerk OAuth application. Needs `SPACEHUB_SECRET_KEY` |
 | `SPACEHUB_LAUNCHPAD_TEMPLATE` | `agents-hub` | The Launchpad template an Agents Hub is made from |
