@@ -5,6 +5,8 @@
 //   GET  /, /<space>, /<space>/<project>   the app's page (its path within a project is in the #hash);
 //                                          a visitor who is not signed in is sent from / to the
 //                                          hub's front project (visitorHome)
+//                                          (with link-preview tags: pagemeta.ts)
+//   GET  /robots.txt                       what crawlers may fetch
 //   GET  /-/app/<file>                     the app's script, styles and images (built from app/)
 //   GET  /-/api/view?space=&project=&path= the hub, a space or a project as folders and files
 //                                          (the module's /api, see module/src/workspace.ts)
@@ -27,6 +29,7 @@ import type { Conn } from './conn';
 import { findUser } from './conn';
 import { forgetAvatar, handleAvatar } from './avatar';
 import { visitorLanding } from './visitor';
+import { metaTags, pageMeta, robotsTxt, type PageMeta } from './pagemeta';
 
 export const APP_CSP =
   "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; frame-src 'self' https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -79,9 +82,9 @@ function esc(text: string) {
   return text.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 }
 
-export function appPage(dir: string, title: string) {
+export function appPage(dir: string, title: string, meta?: PageMeta) {
   const v = versionOf(dir);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><link rel="icon" href="/-/app/quirq-icon.svg"><script src="/-/app/theme.js?v=${v}"></script><link rel="stylesheet" href="/-/app/app.css?v=${v}"></head><body><div id="root"></div><script type="module" src="/-/app/app.js?v=${v}"></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${meta ? metaTags(meta) : ''}<link rel="icon" href="/-/app/quirq-icon.svg"><script src="/-/app/theme.js?v=${v}"></script><link rel="stylesheet" href="/-/app/app.css?v=${v}"></head><body><div id="root"></div><script type="module" src="/-/app/app.js?v=${v}"></script></body></html>`;
 }
 
 function json(res: http.ServerResponse, status: number, value: unknown, extra: Record<string, string> = {}) {
@@ -137,6 +140,12 @@ export async function handleApp(deps: AppDeps, req: http.IncomingMessage, res: h
     return (await response.json()) as { kind: string; githubLogin: string };
   };
   if (await handleAvatar({ lookup, githubBase: process.env.SPACEHUB_GITHUB_AVATARS }, req, res, url)) return true;
+
+  if ((req.method === 'GET' || req.method === 'HEAD') && route === '/robots.txt') {
+    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' });
+    res.end(robotsTxt());
+    return true;
+  }
 
   if (req.method === 'GET' && route.startsWith('/-/app/')) {
     const name = route.slice('/-/app/'.length);
@@ -239,9 +248,9 @@ export async function handleApp(deps: AppDeps, req: http.IncomingMessage, res: h
       res.end();
       return true;
     }
-    const title = space ? `${project ? `${space}/${project}` : space} · spacehub` : 'spacehub';
+    const meta = await pageMeta(deps, req, space, project);
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': APP_CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' });
-    res.end(appPage(deps.dir, title));
+    res.end(appPage(deps.dir, meta.title, meta));
     return true;
   }
   return false;

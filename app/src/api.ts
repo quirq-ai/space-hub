@@ -189,25 +189,7 @@ export function activityLine(item: ActivityItem): { verb: string; where: string;
 }
 
 const PUSHES = new Set(["ref_created", "ref_updated", "ref_forced"]);
-const GROUP_GAP_MS = 15 * 60_000;
-
-/**
- * Pushes to one branch of one project, each within minutes of the next, as
- * one entry: a chat turn and the autosync after it, or a run of small
- * commits, read as one thing that happened. Items are newest first.
- */
-export function groupActivity(items: ActivityItem[]): ActivityItem[][] {
-  const groups: ActivityItem[][] = [];
-  for (const item of items) {
-    const group = groups[groups.length - 1];
-    const last = group?.[group.length - 1];
-    const joins = last && item.kind === "ref_updated" && last.kind === "ref_updated" && item.path === last.path && item.subject === last.subject
-      && Math.abs(Date.parse(last.at) - Date.parse(item.at)) <= GROUP_GAP_MS;
-    if (joins) group.push(item);
-    else groups.push([item]);
-  }
-  return groups;
-}
+export { groupActivity } from "@/lib/activity";
 
 /** The files a push changed, when its subject is one the hub writes: a chat turn, or autosync. */
 export function pushedFiles(subject: string): string[] | null {
