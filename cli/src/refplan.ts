@@ -12,6 +12,7 @@
 // A ref gone from GitHub is deleted here only if it still holds L.
 // This file only uses git, so its tests need no hub.
 import { spawn } from 'node:child_process';
+import { childEnv } from './childenv.ts';
 
 export interface RefPlan {
   update: { ref: string; oid: string; expect: string }[]; // expect: the hub's value now ("" for none)
@@ -23,7 +24,7 @@ export interface RefPlan {
 
 function git(repo: string, args: string[], env: Record<string, string> = {}): Promise<{ code: number; out: string; err: string }> {
   return new Promise((resolve, reject) => {
-    const child = spawn('git', ['-C', repo, ...args], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env } });
+    const child = spawn('git', ['-C', repo, ...args], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...childEnv(), GIT_TERMINAL_PROMPT: '0', ...env } });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     child.stdout.on('data', d => out.push(d));

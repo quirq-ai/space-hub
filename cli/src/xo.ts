@@ -39,7 +39,10 @@ export interface XoConfig extends AdminHttp {
 // `http` is SpacetimeDB's HTTP API, as the rest of the web service reaches it.
 export function xoConfig(db: string, http: string, github?: GithubApi): XoConfig | null {
   const key = process.env.SPACEHUB_XO_KEY ?? '';
-  if (!key) return null;
+  if (!key) {
+    if ((process.env.SPACEHUB_XO_EXTRA_KEYS ?? '').trim()) console.error('spacehub: SPACEHUB_XO_EXTRA_KEYS is set but SPACEHUB_XO_KEY is not: the xo API stays off');
+    return null;
+  }
   const adminToken = process.env.SPACEHUB_ADMIN_TOKEN ?? '';
   if (!adminToken) throw new Error('SPACEHUB_XO_KEY is set but SPACEHUB_ADMIN_TOKEN is not: the xo API needs the hub admin');
   if (key.length < 32) throw new Error('SPACEHUB_XO_KEY must be at least 32 characters');
