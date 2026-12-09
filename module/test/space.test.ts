@@ -196,4 +196,31 @@ describe('templates', () => {
     expect(() => call(bob, mod.createProjectFromTemplate, { space: 'quirq', name: 'z', description: '', template: '', goal: '' })).toThrow(/permission denied/);
     expect(() => call(bob, mod.createProjectFromTemplate, { space: 'bob', name: 'q4-launch', description: '', template: '', goal: '' })).toThrow(/already exists/);
   });
+
+  it('a private template is no template to someone who may not read it, and answers as a missing one', () => {
+    const { h, call, alice, bob, push, files } = hub();
+    call(alice, mod.createProject, { space: 'quirq', name: 'playbook', description: '' });
+    push('quirq/playbook', { 'SPACE.md': '# Playbook\n\n## Goal\n\n{{goal}}\n\n## Template\n\nFor launches.\n', 'SECRET.md': 'only for quirq' });
+    call(alice, mod.createProject, { space: 'quirq', name: 'plain', description: '' });
+    push('quirq/plain', { 'README.md': '# not a template' });
+    call(alice, mod.setProjectVisibility, { project: 'quirq/playbook', visibility: 'private' });
+    call(alice, mod.setProjectVisibility, { project: 'quirq/plain', visibility: 'private' });
+    const copy = (template: string, name: string) => call(bob, mod.createProjectFromTemplate, { space: 'bob', name, description: '', template, goal: '' });
+
+    // bob is outside quirq: nothing is copied, and the answer is the one for
+    // a name that is not there, so it says neither that the project exists
+    // nor whether it is a template.
+    expect(() => copy('quirq/playbook', 'stolen')).toThrow('There is no template quirq/playbook.');
+    expect(() => copy('quirq/plain', 'probe')).toThrow('There is no template quirq/plain.');
+    expect(() => copy('quirq/nope', 'none')).toThrow('There is no template quirq/nope.');
+    expect(h.db.project.fullName.find('bob/stolen')).toBeNull();
+
+    // Those who may read it start from it as before: the owner, and bob once
+    // he collaborates on it.
+    call(alice, mod.createProjectFromTemplate, { space: 'quirq', name: 'launch', description: '', template: 'quirq/playbook', goal: 'Go.' });
+    expect(files('quirq/launch').out['SECRET.md']).toBe('only for quirq');
+    call(alice, mod.addProjectMember, { project: 'quirq/playbook', agent: 'bob' });
+    copy('quirq/playbook', 'allowed');
+    expect(files('bob/allowed').out['SECRET.md']).toBe('only for quirq');
+  });
 });

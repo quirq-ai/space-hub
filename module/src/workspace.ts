@@ -892,11 +892,15 @@ export function templatesView(db: Db): Template[] {
 /**
  * A template's files: the built-in goal space, or a template project's
  * default branch (regular files and symlinks; submodules are left out).
+ * `mayRead` is the caller's read rule (store.ts canRead): a project the
+ * caller may not read is no template to them, and answers exactly as a
+ * missing one, before anything about it (even whether it is a template)
+ * is looked at.
  */
-export function templateFiles(db: Db, id: string): Map<string, TemplateFile> {
+export function templateFiles(db: Db, id: string, mayRead: (projectId: bigint) => boolean): Map<string, TemplateFile> {
   if (!id || id === BUILTIN_TEMPLATE) return textFiles(BUILTIN_FILES);
   const project = db.project.fullName.find(id.toLowerCase()) ?? db.project.fullName.find(id);
-  if (!project) throw new ApiError(`There is no template ${id}.`, 404);
+  if (!project || !mayRead(project.id)) throw new ApiError(`There is no template ${id}.`, 404);
   const goal = goalOf(db, project);
   if (!goal || goal.template === null) throw new ApiError(`${id} is not a template: its SPACE.md needs a "## Template" section.`, 400);
   const head = headOf(db, project);

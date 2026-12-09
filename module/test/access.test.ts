@@ -2,11 +2,13 @@
 // project_access table the reducers keep equal to it (npm test). Every test
 // that changes who may read ends by comparing the table with a recompute from
 // scratch over every builder and agent of the hub.
+/// <reference types="vite/client" />
 import { describe, expect, it } from 'vitest';
 import { ConnectionId } from 'spacetimedb';
 import { createModuleTestHarness, TestAuth } from 'spacetimedb/server/test-utils';
 import spacetimedb, * as mod from '../src/index';
 import { HUB_ROW, PUBLIC_READER, canRead, checkAccessTable, isPrivate } from '../src/store';
+import indexSource from '../src/index.ts?raw';
 
 let nextConnection = 1n;
 function as(subject: string) {
@@ -209,6 +211,82 @@ describe('setProjectVisibility', () => {
     visibility('acme/secret', 'public');
     expect(h.db.projectVisibility.projectId.find(pid('acme/secret'))).toBeNull();
     expect(logged()).toEqual(['private', 'public']);
+  });
+});
+
+// The read rule lives in the reducers, not only in the views and the web
+// service: any client may call a reducer directly (the CLI does), so a
+// check that is only in front of them is advice, not a rule.
+describe('reducers keep the read rule', () => {
+  const failure = (run: () => unknown) => {
+    try { run(); } catch (err) { return (err as Error).message; }
+    throw new Error('expected the call to fail');
+  };
+
+  // Reducers eve (a builder outside acme) can aim at a project by name.
+  const attempts = (project: string): [string, (ctx: any, args: any) => void, object][] => [
+    ['watchProject', mod.watchProject, { project, mode: 'watch', branch: '' }],
+    ['appendChat', mod.appendChat, { project, conversation: 'general', turns: [] }],
+    ['deleteProject', mod.deleteProject, { project }],
+    ['addProjectMember', mod.addProjectMember, { project, agent: 'eve' }],
+    ['removeProjectMember', mod.removeProjectMember, { project, agent: 'carol' }],
+    ['setProjectVisibility', mod.setProjectVisibility, { project, visibility: 'public' }],
+    ['askQuestion', mod.askQuestion, { project, id: 'q1', content: 'can an outsider post here?' }],
+    ['createProjectFromTemplate', mod.createProjectFromTemplate, { space: 'eve', name: 'copy', description: '', template: project, goal: '' }],
+  ];
+
+  it('a private project answers someone who may not read it exactly as a missing one, from every reducer', () => {
+    const { call, who, visibility } = hub();
+    visibility('acme/secret', 'private');
+    const missing = new Map(attempts('acme/nothing').map(([name, run, args]) => [name, () => call(who.eve, run, args)]));
+    for (const [reducer, run, args] of attempts('acme/secret')) {
+      const asPrivate = failure(() => call(who.eve, run, args)).replaceAll('acme/secret', '<project>');
+      const asMissing = failure(missing.get(reducer)!).replaceAll('acme/nothing', '<project>');
+      expect(`${reducer}: ${asPrivate}`).toBe(`${reducer}: ${asMissing}`);
+    }
+  });
+
+  it('a public project still tells a builder who may read it why a change is refused', () => {
+    const { call, who } = hub();
+    expect(() => call(who.eve, mod.deleteProject, { project: 'acme/secret' })).toThrow(/permission denied: only owners of "acme"/);
+    call(who.eve, mod.watchProject, { project: 'acme/secret', mode: 'watch', branch: '' });
+  });
+
+  it('presence: only someone who may read a private project registers on it', () => {
+    const { h, call, who, pid, visibility } = hub();
+    visibility('acme/secret', 'private');
+    expect(() => call(who.eve, mod.watchProject, { project: 'acme/secret', mode: 'watch', branch: '' })).toThrow(/project "acme\/secret" not found/);
+    call(who.carol, mod.watchProject, { project: 'acme/secret', mode: 'watch', branch: '' }); // a collaborator
+    expect([...h.db.presence.iter()].filter(p => p.projectId === pid('acme/secret')).map(p => p.agent)).toEqual(['carol']);
+  });
+
+  it('losing access refuses the next heartbeat', () => {
+    const { call, who, visibility } = hub();
+    call(who.eve, mod.watchProject, { project: 'acme/secret', mode: 'watch', branch: '' });
+    visibility('acme/secret', 'private');
+    expect(() => call(who.eve, mod.watchProject, { project: 'acme/secret', mode: 'watch', branch: '' })).toThrow(/not found/);
+  });
+
+  // A guard for reducers still to come: index.ts finds a project by name only
+  // in requireProject (which applies canRead) and in the few places listed
+  // here, none of which reveals or touches a project the caller cannot read.
+  // A new lookup elsewhere fails this test until it goes through
+  // requireProject, or is added here with the reason it is safe.
+  it('index.ts looks projects up by name only through requireProject, or where that is safe', () => {
+    let current = '';
+    const lookups = new Set<string>();
+    for (const line of indexSource.split('\n')) {
+      const top = /^(?:export const|function|const) ([A-Za-z]+)/.exec(line);
+      if (top) current = top[1];
+      if (line.includes('project.fullName.find(')) lookups.add(current);
+    }
+    expect([...lookups].sort()).toEqual([
+      'createProjectIn', // "already exists", in a space the caller belongs to (so may read)
+      'moveBuilder', // the admin, merging builders
+      'openRepoRoom', // the admin, opening a room
+      'requireProject', // the rule itself
+      'startChat', // tells a new project from one already there; that one then goes through requireWritable
+    ]);
   });
 });
 

@@ -41,7 +41,7 @@ import { schema, table, t, Router, SenderError, SyncResponse, type InferSchema, 
 import { Identity, Timestamp } from 'spacetimedb';
 import { Sha1, objectHeader } from './sha1';
 import {
-  CHUNK_SIZE, PRESENCE_STALE_SECONDS, checkAccessTable, commitParents, defaultVisibility, ensureHubRow, inSpace, isAdminIdentity, isMember as isHubMember, mayReadHub, memberKey, objectKey, ownsSpace,
+  CHUNK_SIZE, PRESENCE_STALE_SECONDS, canRead, checkAccessTable, commitParents, defaultVisibility, ensureHubRow, inSpace, isAdminIdentity, isMember as isHubMember, mayReadHub, memberKey, objectKey, ownsSpace,
   projectFor, publicReaderFor, readObject, refKey, refreshAccess, refreshAllAccess, refreshIdentityAccess, refreshSpaceAccess, roleKey, spaceFor, type Db, type Visibility,
 } from './store';
 import { renderUi } from './ui';
@@ -808,9 +808,14 @@ function requireSpaceOwner(ctx: Ctx, space: string) {
   return row;
 }
 
+// A project the caller may read (store.ts canRead). Every reducer that names
+// a project finds it here, so the read rule holds for clients that call
+// reducers directly, not only behind the web service. A project the caller
+// may not read answers exactly as a missing one: the error never tells a
+// stranger that a private name exists.
 function requireProject(ctx: Ctx, fullName: string) {
   const row = ctx.db.project.fullName.find(fullName);
-  if (!row) throw new SenderError(`project "${fullName}" not found`);
+  if (!row || !canRead(ctx.db, ctx.sender, row.id)) throw new SenderError(`project "${fullName}" not found`);
   return row;
 }
 
@@ -1604,7 +1609,7 @@ function createFromTemplate(
   const owner = spaceFor(ctx.db, space.trim().toLowerCase());
   let files: ReturnType<typeof templateFiles>;
   try {
-    files = templateFiles(ctx.db, template.trim());
+    files = templateFiles(ctx.db, template.trim(), projectId => canRead(ctx.db, ctx.sender, projectId));
   } catch (err) {
     throw new SenderError(err instanceof ApiError ? err.message : String(err));
   }

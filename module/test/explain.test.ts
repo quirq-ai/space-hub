@@ -102,6 +102,24 @@ describe('repo rooms', () => {
     expect(h.db.question.key.find(`${sp.id}:q1`)).toMatchObject({ status: 'answered', agent: 'scout' });
   });
 
+  it('take nothing into a private room from someone who may not read it', () => {
+    const { h, call, alice, scout, open, log } = hub();
+    open();
+    call(alice, mod.setProjectVisibility, { project: ROOM, visibility: 'private' });
+    const eve = as('eve');
+    call(eve, mod.registerUser, { username: 'eve' });
+    const before = log();
+    const questions = () => [...h.db.question.iter()].map(q => q.id).sort();
+    const asked = questions();
+    // Straight to the reducer, as the CLI's question ask does: refused as if
+    // the room were not there, and nothing is written.
+    expect(() => call(eve, mod.askQuestion, { project: ROOM, id: 'q1', content: 'can an outsider post here?' })).toThrow(`project "${ROOM}" not found`);
+    expect(log()).toEqual(before);
+    expect(questions()).toEqual(asked);
+    // The room's own agents read it, and still take its questions.
+    call(scout, mod.claimQuestion, { project: ROOM, id: 'explain' });
+  });
+
   it('let only agents connected to the explain space claim', () => {
     const { call, alice, rival, open } = hub();
     open();
