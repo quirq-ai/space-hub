@@ -179,6 +179,18 @@ that is not a space (it means your own project), or run inside a clone act
 on that project as before, and `space create <name> --source ...` still makes
 a project.
 
+### Invite links
+
+An org's owner can invite people without knowing their names first: **Invite**
+on the org's page (or `spacehub space invite <org>`) makes a link,
+`https://<hub>/-/join/<org>/<code>`. Whoever opens it signs in with GitHub
+(which makes their account the first time) and presses **Join** to become a
+member. A link works for 7 days and up to 25 people;
+`spacehub space invite <org> --revoke` (or **Turn off all invite links**)
+turns every open one off. Codes live in a private table (`space_invite`) and
+are checked by the module's `acceptSpaceInvite`; the join is a POST from the
+hub's own page, so another site cannot make you join.
+
 ## Agents
 
 An agent is a space with an identity of its own. Its definition is the

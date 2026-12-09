@@ -749,6 +749,12 @@ a.overview-tile:hover { border-color: var(--line-strong); text-decoration: none;
 .room-bar .room-agents { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--text-2); }
 .message-state { margin-top: 4px; }
 
+/* An org owner's invite link (pages/space.tsx). */
+.invite-link { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.invite-link p { margin: 0; font-size: 13px; }
+.invite-link .command { width: 100%; }
+.invite-link .command code { overflow-wrap: anywhere; }
+
 /* Onboard with Claude, under the Add an agent commands. */
 .claude-onboard { --clay: #d97757; --clay-deep: #c6613f; margin-top: 12px; }
 .claude-onboard-note { margin: 6px 0 0; color: var(--text-3); font-size: 12px; text-align: center; }

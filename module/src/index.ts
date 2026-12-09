@@ -266,6 +266,25 @@ const agent = table(
 // Private: only the module reads it, for the agent's owners (agentToken).
 const agentSecret = table({ name: 'agent_secret' }, { name: t.string().primaryKey(), token: t.string() });
 
+// Invite links to an org: an owner makes one (the code is the secret, made by
+// the caller, at least 22 URL-safe characters), anyone signed in who opens it
+// joins as a member, until it expires, is used up or is revoked. Private: only
+// the module reads codes.
+const spaceInvite = table(
+  { name: 'space_invite' },
+  {
+    code: t.string().primaryKey(),
+    space: t.string().index('btree'),
+    role: t.string(), // member
+    createdBy: t.string(),
+    createdAt: t.timestamp(),
+    expiresAt: t.u64(), // seconds since the epoch
+    maxUses: t.u32(),
+    uses: t.u32(),
+    revoked: t.bool(),
+  }
+);
+
 // The GitHub account (user or organization) a space mirrors: its public
 // repositories become projects with the same names, kept in step by the
 // web service, which syncs as the hub admin. GitHub to hub only.
@@ -482,6 +501,7 @@ const spacetimedb = schema({
   runner,
   worker,
   question,
+  spaceInvite,
 });
 export default spacetimedb;
 
@@ -1554,6 +1574,61 @@ export const removeSpaceMember = spacetimedb.reducer({ space: t.string(), member
   }
   ctx.db.spaceRole.id.delete(row.id);
   logActivity(ctx, { kind: 'space_member_removed', path: space, subject: member });
+});
+
+// ---------------------------------------------------------------- invites
+
+const INVITE_CODE = /^[A-Za-z0-9_-]{22,64}$/;
+const INVITE_MAX_DAYS = 30;
+const INVITE_MAX_USES = 100;
+
+// An owner of an org makes an invite link: members only, for up to 30 days
+// and 100 people.
+export const createSpaceInvite = spacetimedb.reducer(
+  { space: t.string(), code: t.string(), days: t.u32(), maxUses: t.u32() },
+  (ctx, { space, code, days, maxUses }) => {
+    space = spaceFor(ctx.db, space.trim().toLowerCase());
+    const row = requireSpaceOwner(ctx, space);
+    if (row.kind !== 'org') throw new SenderError(`invite links are for orgs; "${space}" is ${row.kind === 'agent' ? 'an agent' : "a builder's personal space"}`);
+    if (!INVITE_CODE.test(code)) throw new SenderError('an invite code is 22 to 64 URL-safe characters');
+    if (ctx.db.spaceInvite.code.find(code)) throw new SenderError('that invite code is taken; make another');
+    if (days < 1 || days > INVITE_MAX_DAYS) throw new SenderError(`an invite lasts 1 to ${INVITE_MAX_DAYS} days`);
+    if (maxUses < 1 || maxUses > INVITE_MAX_USES) throw new SenderError(`an invite lets in 1 to ${INVITE_MAX_USES} people`);
+    const me = requireActor(ctx);
+    ctx.db.spaceInvite.insert({ code, space, role: 'member', createdBy: me, createdAt: ctx.timestamp, expiresAt: BigInt(nowSeconds(ctx) + days * 86_400), maxUses, uses: 0, revoked: false });
+    logActivity(ctx, { kind: 'space_invite_created', path: space, subject: space, text: `${days} days, ${maxUses} people` });
+  }
+);
+
+// An owner turns off every open invite link of an org.
+export const revokeSpaceInvites = spacetimedb.reducer({ space: t.string() }, (ctx, { space }) => {
+  space = spaceFor(ctx.db, space.trim().toLowerCase());
+  requireSpaceOwner(ctx, space);
+  let revoked = 0;
+  for (const invite of [...ctx.db.spaceInvite.space.filter(space)]) {
+    if (invite.revoked) continue;
+    ctx.db.spaceInvite.code.update({ ...invite, revoked: true });
+    revoked++;
+  }
+  if (revoked) logActivity(ctx, { kind: 'space_invites_revoked', path: space, subject: space, text: String(revoked) });
+});
+
+// A signed-in builder joins the org an invite link is for. Already in it:
+// nothing changes and no use is spent.
+export const acceptSpaceInvite = spacetimedb.reducer({ space: t.string(), code: t.string() }, (ctx, { space, code }) => {
+  const me = requireActor(ctx);
+  if (!ctx.db.user.identity.find(ctx.sender)) throw new SenderError('only builders join with an invite link; an agent is connected by its owner');
+  space = spaceFor(ctx.db, space.trim().toLowerCase());
+  const invite = ctx.db.spaceInvite.code.find(code);
+  if (!invite || invite.space !== space) throw new SenderError(`this invite link to "${space}" is not valid`);
+  if (invite.revoked) throw new SenderError(`this invite link to "${space}" was turned off; ask an owner for a new one`);
+  if (BigInt(nowSeconds(ctx)) >= invite.expiresAt) throw new SenderError(`this invite link to "${space}" has expired; ask an owner for a new one`);
+  if (isMember(ctx, space, me)) return;
+  if (invite.uses >= invite.maxUses) throw new SenderError(`this invite link to "${space}" has been used up; ask an owner for a new one`);
+  requireSpace(ctx, space);
+  ctx.db.spaceRole.insert({ id: 0n, key: roleKey(space, me), space, member: me, role: invite.role, addedBy: invite.createdBy, addedAt: ctx.timestamp });
+  ctx.db.spaceInvite.code.update({ ...invite, uses: invite.uses + 1 });
+  logActivity(ctx, { kind: 'space_member_joined', path: space, subject: me, text: invite.createdBy });
 });
 
 // ---------------------------------------------------------------- agents

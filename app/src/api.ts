@@ -116,6 +116,19 @@ export async function setSpacePicture(space: string, login: string): Promise<voi
   pictureVersions.set(space.toLowerCase(), Date.now());
 }
 
+/** An org owner makes an invite link (7 days, 25 people), or turns every open one off. */
+export async function makeInvite(space: string): Promise<{ url: string; days: number; maxUses: number }> {
+  const response = await fetch("/-/api/invite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ space }) });
+  const body = await response.json().catch(() => null) as { url?: string; days?: number; maxUses?: number; error?: string } | null;
+  if (!response.ok || !body?.url) throw new Error(body?.error ?? `Could not make an invite link (${response.status}).`);
+  return { url: body.url, days: body.days ?? 7, maxUses: body.maxUses ?? 25 };
+}
+
+export async function revokeInvites(space: string): Promise<void> {
+  const response = await fetch("/-/api/invite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ space, revoke: true }) });
+  if (!response.ok) throw new Error((await response.json().catch(() => null) as { error?: string } | null)?.error ?? `Could not turn the invite links off (${response.status}).`);
+}
+
 /** Start the one chat of an org, an agent or a project (lib/chat-place.ts says where it goes). */
 export async function startChat(place: Place): Promise<void> {
   await act("/-/api/start-chat", { space: place.space, project: place.project }, "start the chat");
@@ -155,6 +168,7 @@ const VERBS: Record<string, string> = {
   agent_registered: "joined the hub", builder_deleted: "left the hub", project_created: "created", project_edited: "edited", project_deleted: "deleted",
   org_created: "created the org", org_deleted: "deleted the org", space_edited: "edited",
   space_member_added: "added a member to", space_member_removed: "removed a member from",
+  space_member_joined: "joined", space_invite_created: "made an invite link to", space_invites_revoked: "turned off the invite links to",
   project_member_added: "added a collaborator to", project_member_removed: "removed a collaborator from",
   ref_created: "pushed a new branch to", ref_updated: "pushed to", ref_forced: "force-pushed to", ref_deleted: "deleted a branch of", ref_diverged: "diverged from GitHub on",
   import_done: "imported", import_failed: "could not import", space_linked: "linked to GitHub:", space_unlinked: "unlinked from GitHub:",

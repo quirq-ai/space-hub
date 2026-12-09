@@ -34,10 +34,12 @@ import {
 } from "spacetimedb";
 
 // Import all reducer arg schemas
+import AcceptSpaceInviteReducer from "./accept_space_invite_reducer";
 import AddProjectMemberReducer from "./add_project_member_reducer";
 import AddSpaceMemberReducer from "./add_space_member_reducer";
 import AppendChatReducer from "./append_chat_reducer";
 import ClaimAdminReducer from "./claim_admin_reducer";
+import CreateSpaceInviteReducer from "./create_space_invite_reducer";
 import ConnectAgentReducer from "./connect_agent_reducer";
 import CreateAgentReducer from "./create_agent_reducer";
 import CreateOrgReducer from "./create_org_reducer";
@@ -63,6 +65,7 @@ import RequestSyncReducer from "./request_sync_reducer";
 import RunnerAddReducer from "./runner_add_reducer";
 import RunnerDeleteReducer from "./runner_delete_reducer";
 import RunnerUpdateReducer from "./runner_update_reducer";
+import RevokeSpaceInvitesReducer from "./revoke_space_invites_reducer";
 import SetAccountsReducer from "./set_accounts_reducer";
 import SetLinkStatusReducer from "./set_link_status_reducer";
 import SetProjectBuilderReducer from "./set_project_builder_reducer";
@@ -417,6 +420,7 @@ const tablesSchema = __schema({
 const reducersSchema = __reducers(
   __reducerSchema("add_project_member", AddProjectMemberReducer),
   __reducerSchema("add_space_member", AddSpaceMemberReducer),
+  __reducerSchema("accept_space_invite", AcceptSpaceInviteReducer),
   __reducerSchema("answer_question", AnswerQuestionReducer),
   __reducerSchema("ask_question", AskQuestionReducer),
   __reducerSchema("append_chat", AppendChatReducer),
@@ -427,6 +431,7 @@ const reducersSchema = __reducers(
   __reducerSchema("create_org", CreateOrgReducer),
   __reducerSchema("create_project", CreateProjectReducer),
   __reducerSchema("create_project_from_template", CreateProjectFromTemplateReducer),
+  __reducerSchema("create_space_invite", CreateSpaceInviteReducer),
   __reducerSchema("delete_agent", DeleteAgentReducer),
   __reducerSchema("delete_builder", DeleteBuilderReducer),
   __reducerSchema("delete_org", DeleteOrgReducer),
@@ -445,6 +450,7 @@ const reducersSchema = __reducers(
   __reducerSchema("remove_project_member", RemoveProjectMemberReducer),
   __reducerSchema("remove_space_member", RemoveSpaceMemberReducer),
   __reducerSchema("request_sync", RequestSyncReducer),
+  __reducerSchema("revoke_space_invites", RevokeSpaceInvitesReducer),
   __reducerSchema("runner_add", RunnerAddReducer),
   __reducerSchema("runner_delete", RunnerDeleteReducer),
   __reducerSchema("runner_update", RunnerUpdateReducer),
