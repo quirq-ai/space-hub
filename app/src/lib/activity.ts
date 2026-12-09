@@ -65,3 +65,32 @@ export function mergeActivity(newest: ActivityItem[], older: ActivityItem[]): Ac
   const key = (item: ActivityItem) => (item.id ? BigInt(item.id) : -1n);
   return out.sort((a, b) => { const d = key(b) - key(a); return d > 0n ? 1 : d < 0n ? -1 : 0; });
 }
+
+const GROUP_GAP_MS = 15 * 60_000;
+
+/**
+ * Whether a push joins the (newer) push above it: both to one branch of one
+ * project, and either within minutes of each other (a chat turn and the
+ * autosync after it, a run of small commits) or a routine, the same person
+ * pushing the same commit message again, however far apart (an agent's
+ * scheduled "agent-channels: sync"). Routines fold into one line, so a
+ * visitor's first look at a project is its real work, not a bot's
+ * heartbeat.
+ */
+export function joinsPush(last: ActivityItem, item: ActivityItem): boolean {
+  if (item.kind !== "ref_updated" || last.kind !== "ref_updated" || item.path !== last.path || item.subject !== last.subject) return false;
+  if (Math.abs(Date.parse(last.at) - Date.parse(item.at)) <= GROUP_GAP_MS) return true;
+  return !!item.text && item.text === last.text && item.agent === last.agent;
+}
+
+/** Activity as entries: runs of pushes that join (above) as one. Items are newest first. */
+export function groupActivity(items: ActivityItem[]): ActivityItem[][] {
+  const groups: ActivityItem[][] = [];
+  for (const item of items) {
+    const group = groups[groups.length - 1];
+    const last = group?.[group.length - 1];
+    if (last && joinsPush(last, item)) group.push(item);
+    else groups.push([item]);
+  }
+  return groups;
+}

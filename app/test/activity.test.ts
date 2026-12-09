@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayOf, keepActivity, liveRows, mergeActivity } from "../src/lib/activity.ts";
+import { dayOf, groupActivity, keepActivity, liveRows, mergeActivity } from "../src/lib/activity.ts";
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).toISOString();
 let nextId = 1;
@@ -54,4 +54,19 @@ test("older activity pages join the newest rows: each row once, newest first", (
   // Ids past what a number holds still sort right.
   const big = (id: string) => item("ref_updated", "suraj", id);
   assert.deepEqual(mergeActivity([big("9007199254740992")], [big("9007199254740993"), big("10")]).map(row => row.id), ["9007199254740993", "9007199254740992", "10"]);
+});
+
+test("pushes minutes apart join; a routine (same person, same message) joins across days; anything else breaks the run", () => {
+  const push = (agent: string, text: string, day: number, h = 12) => ({ ...item("ref_updated", agent), at: at(2026, 11, day, h), text });
+  const sync = (day: number) => push("euler", "agent-channels: sync", day);
+  const groups = groupActivity([sync(16), sync(14), sync(13), push("sagar", "chat: 1 message in Chat/x.log.jsonl", 12), sync(6), sync(5)]);
+  assert.deepEqual(groups.map(group => group.length), [3, 1, 2]);
+  const close = groupActivity([push("ana", "fix a", 2, 12), push("ana", "fix b", 2, 12)]);
+  assert.equal(close.length, 1, "minutes apart, any message");
+  const apart = groupActivity([push("ana", "fix a", 3), push("ana", "fix b", 2)]);
+  assert.equal(apart.length, 2, "days apart with different messages stay apart");
+  const others = groupActivity([push("ana", "agent-channels: sync", 3), push("bob", "agent-channels: sync", 2)]);
+  assert.equal(others.length, 2, "a routine is one person's");
+  const blank = groupActivity([push("ana", "", 3), push("ana", "", 2)]);
+  assert.equal(blank.length, 2, "no message is no routine");
 });
