@@ -7,6 +7,7 @@
 //                                          hub's front project (visitorHome)
 //                                          (with link-preview tags: pagemeta.ts)
 //   GET  /robots.txt                       what crawlers may fetch
+//   GET  /<space>/<project>/files/<path>   the same page, for a file or folder's own address
 //   GET  /-/app/<file>                     the app's script, styles and images (built from app/)
 //   GET  /-/api/view?space=&project=&path= the hub, a space or a project as folders and files
 //                                          (the module's /api, see module/src/workspace.ts)
@@ -41,8 +42,9 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.map': 'application/json; charset=utf-8',
 };
-// Pages the proxy sends here: the hub, a space, a project.
-const PAGE = /^\/(?:([a-z0-9][a-z0-9-]*)(?:\/([A-Za-z0-9_.-]+))?)?\/?$/;
+// Pages the proxy sends here: the hub, a space, a project, and a file or
+// folder's own address in a project (/<space>/<project>/files/<path>).
+const PAGE = /^\/(?:([a-z0-9][a-z0-9-]*)(?:\/([A-Za-z0-9_.-]+)(?:\/files\/([^?#]+?))?)?)?\/?$/;
 const MAX_BODY = 64 * 1024;
 
 export interface AppDeps {
@@ -241,14 +243,20 @@ export async function handleApp(deps: AppDeps, req: http.IncomingMessage, res: h
 
   const page = req.method === 'GET' || req.method === 'HEAD' ? PAGE.exec(route) : null;
   if (page) {
-    const [, space, project] = page;
+    const [, space, project, filePart] = page;
+    let file = '';
+    try {
+      file = filePart ? decodeURIComponent(filePart) : '';
+    } catch {
+      file = '';
+    }
     const landing = space ? null : await visitorLanding(deps, req);
     if (landing) {
       res.writeHead(302, { location: landing, 'cache-control': 'no-store' });
       res.end();
       return true;
     }
-    const meta = await pageMeta(deps, req, space, project);
+    const meta = await pageMeta(deps, req, space, project, process.env, Date.now(), file);
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': APP_CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' });
     res.end(appPage(deps.dir, meta.title, meta));
     return true;

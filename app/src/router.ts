@@ -3,8 +3,11 @@ import type { Place } from "@/api";
 
 /**
  * The app owns three paths (/, /<space>, /<space>/<project>); everything
- * inside a space or project lives in the hash, as "/<tab>?<params>", so the
- * server and its proxy only ever see those three paths.
+ * inside a space or project lives in the hash, as "/<tab>?<params>". One
+ * exception: a file or folder in a project's Files tab also has an address
+ * of its own, /<space>/<project>/files/<path> (shareUrl), which the address
+ * bar shows, so a copied link reaches the server whole and gets its own
+ * preview.
  */
 export type Route =
   | { page: "home"; tab: "home" | "orgs" | "agents" | "builders" | "settings" }
@@ -20,9 +23,17 @@ export type Route =
 
 function decode(part: string) { try { return decodeURIComponent(part); } catch { return part; } }
 
+/** A file's or folder's own address in a project: /<space>/<project>/files/<path>. */
+export function shareUrl(place: Place, path: string): string {
+  const base = `/${encodeURIComponent(place.space)}/${encodeURIComponent(place.project)}`;
+  return path ? `${base}/files/${path.split("/").map(encodeURIComponent).join("/")}` : base;
+}
+
 export function parseRoute(pathname: string, hash: string): Route {
-  const [space = "", project = ""] = pathname.split("/").filter(Boolean).map(decode);
+  const [space = "", project = "", section = "", ...rest] = pathname.split("/").filter(Boolean).map(decode);
   const place = { space, project };
+  // A file's own address, unless a hash (an in-app move) says otherwise.
+  if (space && project && section === "files" && !hash.replace(/^#\/?/, "")) return { page: "project", place, tab: "files", path: rest.join("/"), as: "" };
   const [tab = "", qs = ""] = hash.replace(/^#\/?/, "").split("?");
   const params = new URLSearchParams(qs);
   if (!project && (tab === "settings" || tab === "subhubs")) return { page: "home", tab: "settings" };
@@ -61,6 +72,11 @@ export function useRoute(): Route {
   const [route, setRoute] = useState(read);
   useEffect(() => {
     if (route.page === "home" && route.tab === "settings" && (location.pathname !== "/" || location.hash !== "#/settings")) history.replaceState(null, "", "/#/settings");
+    // A file or folder shows its own address, the one worth copying and sharing.
+    if (route.page === "project" && route.tab === "files" && route.path && !route.as) {
+      const own = shareUrl(route.place, route.path);
+      if (location.pathname !== own || location.hash) history.replaceState(history.state, "", own + location.search);
+    }
   }, [route]);
   useEffect(() => {
     const update = () => setRoute(read());
@@ -77,8 +93,9 @@ export function onLink(event: React.MouseEvent<HTMLAnchorElement>) {
   const href = event.currentTarget.getAttribute("href");
   if (!href || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.currentTarget.target) return;
   const url = new URL(href, location.href);
-  // Only the app's own pages: the hub, a space, a project.
-  if (url.origin !== location.origin || url.pathname.split("/").filter(Boolean).length > 2 || url.pathname.startsWith("/-/") || url.search) return;
+  // Only the app's own pages: the hub, a space, a project, a file's own address.
+  const parts = url.pathname.split("/").filter(Boolean);
+  if (url.origin !== location.origin || (parts.length > 2 && parts[2] !== "files") || url.pathname.startsWith("/-/") || url.search) return;
   event.preventDefault();
   navigate(url.pathname + url.hash);
 }
