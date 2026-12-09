@@ -1,6 +1,8 @@
-// Where a visitor who is not signed in lands from the hub's own address (/):
-// the space or project SPACEHUB_VISITOR_HOME names, by default quirq/quirq,
-// once it is on this hub; "off" keeps the hub's home page for everyone.
+// The hub's showcase: the space or project SPACEHUB_VISITOR_HOME names, by
+// default quirq/quirq, once it is on this hub ("off": none). A visitor who is
+// not signed in sees the hub's welcome page at / with a link to it (the app's
+// home page, told by /-/api/me). With SPACEHUB_VISITOR_REDIRECT=1 the visitor
+// is sent straight there instead, as hubs did before the welcome page.
 // Signed in, / is the hub's home page as before.
 import type http from 'node:http';
 
@@ -32,9 +34,16 @@ export function forgetVisitorLanding() {
   known = null;
 }
 
-/** Where to send this request for / instead of the home page, or null. */
-export async function visitorLanding(deps: { internalHttp: string; db: string }, req: http.IncomingMessage, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<string | null> {
-  if (/(?:^|;\s*)spacehub_session=[^;\s]/.test(req.headers.cookie ?? '')) return null;
+/** The showcase place ("space" or "space/project") when it is on this hub, or null. */
+export async function visitorShowcase(deps: { internalHttp: string; db: string }, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<string | null> {
   const place = visitorHome(env);
-  return place && (await there(deps, place, now)) ? `/${place}` : null;
+  return place && (await there(deps, place, now)) ? place : null;
+}
+
+/** Where to send this request for / instead of the home page, or null: only with SPACEHUB_VISITOR_REDIRECT=1. */
+export async function visitorLanding(deps: { internalHttp: string; db: string }, req: http.IncomingMessage, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<string | null> {
+  if (env.SPACEHUB_VISITOR_REDIRECT !== '1') return null;
+  if (/(?:^|;\s*)spacehub_session=[^;\s]/.test(req.headers.cookie ?? '')) return null;
+  const place = await visitorShowcase(deps, env, now);
+  return place ? `/${place}` : null;
 }

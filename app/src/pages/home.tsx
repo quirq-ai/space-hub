@@ -7,13 +7,16 @@ import { Browser } from "@/ui/cards";
 import { Avatar, CommandTabs, Empty, Popover, SkeletonRows } from "@/ui/primitives";
 import { LiveNow, PageHeader } from "./common";
 import { AgentList } from "./space";
+import { Welcome } from "./welcome";
 
 const kindOf = (detail = "") => detail.startsWith("org") ? "org" : detail.startsWith("agent") ? "agent" : "personal";
 
-type HomeProps = { tab: "home" | "orgs" | "agents" | "builders"; view: View<HubMeta> | undefined; me: string | null; mySpaces: string[]; seen: Record<string, string> };
+type HomeProps = { tab: "home" | "orgs" | "agents" | "builders"; view: View<HubMeta> | undefined; me: string | null; checked?: boolean; showcase?: string | null; signIn?: string; mySpaces: string[]; seen: Record<string, string> };
 
 /** The hub's front page, and the three lists the dock switches between: Orgs, Agents and Builders. */
-export function HomePage({ tab, view, me, mySpaces, seen }: HomeProps) {
+export function HomePage({ tab, view, me, checked = false, showcase = null, signIn = "/-/login", mySpaces, seen }: HomeProps) {
+  // Signed out, the hub's front page says what it is and how to start.
+  if (tab === "home" && checked && !me) return <Welcome view={view} showcase={showcase} signIn={signIn} />;
   const title = tab === "orgs" ? "Orgs" : tab === "agents" ? "Agents" : tab === "builders" ? "Builders" : "spacehub";
   if (!view) return <div className="page"><PageHeader title={title} subtitle="Loading the hub…" /><SkeletonRows rows={6} /></div>;
   if (tab === "agents") return <div className="page">

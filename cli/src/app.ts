@@ -3,12 +3,12 @@
 // (tree, blob, raw, commits, commit, refs, activity) and the guide.
 //
 //   GET  /, /<space>, /<space>/<project>   the app's page (its path within a project is in the #hash);
-//                                          a visitor who is not signed in is sent from / to the
-//                                          hub's front project (visitorHome)
+//                                          a visitor who is not signed in sees the welcome page,
+//                                          with a link to the hub's showcase (visitor.ts)
 //   GET  /-/app/<file>                     the app's script, styles and images (built from app/)
 //   GET  /-/api/view?space=&project=&path= the hub, a space or a project as folders and files
 //                                          (the module's /api, see module/src/workspace.ts)
-//   GET  /-/api/me                         who is signed in
+//   GET  /-/api/me                         who is signed in (and, signed out, the showcase)
 //   GET  /-/avatar/<name>                  a builder's, org's or agent's picture (avatar.ts)
 //   POST /-/api/chat                       save chat turns as the signed-in builder (append_chat)
 //   POST /-/api/space-picture              an org owner picks the GitHub organization whose picture
@@ -26,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import type { Conn } from './conn';
 import { findUser } from './conn';
 import { forgetAvatar, handleAvatar } from './avatar';
-import { visitorLanding } from './visitor';
+import { visitorLanding, visitorShowcase } from './visitor';
 
 export const APP_CSP =
   "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; frame-src 'self' https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -171,7 +171,7 @@ export async function handleApp(deps: AppDeps, req: http.IncomingMessage, res: h
 
   if (req.method === 'GET' && route === '/-/api/me') {
     const session = await deps.sessionOf(req);
-    json(res, 200, { name: session?.username ?? null, operator: session && deps.operator ? await deps.operator(req) : false });
+    json(res, 200, { name: session?.username ?? null, operator: session && deps.operator ? await deps.operator(req) : false, showcase: session ? null : await visitorShowcase(deps) });
     return true;
   }
 
