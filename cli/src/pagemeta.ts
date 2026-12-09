@@ -72,14 +72,17 @@ async function lineFor(deps: { internalHttp: string; db: string }, space: string
 }
 
 /** The preview for the hub (no space), a space, or a project. */
-export async function pageMeta(deps: { internalHttp: string; db: string }, req: http.IncomingMessage, space = '', project = '', env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<PageMeta> {
+export async function pageMeta(deps: { internalHttp: string; db: string }, req: http.IncomingMessage, space = '', project = '', env: NodeJS.ProcessEnv = process.env, now = Date.now(), file = ''): Promise<PageMeta> {
   const origin = originOf(req, env);
   const place = space ? (project ? `${space}/${project}` : space) : '';
   const line = place && deps.internalHttp ? await lineFor(deps, space, project, now) : '';
+  // A file or folder's own address: titled by its path, described by its project.
+  const shown = project && file ? file.replace(/\/+$/, '') : '';
+  const where = shown ? `${place}/files/${shown.split('/').map(encodeURIComponent).join('/')}` : place;
   return {
-    title: place ? `${place} · spacehub` : 'spacehub',
+    title: shown ? `${shown} · ${place} · spacehub` : place ? `${place} · spacehub` : 'spacehub',
     description: line || (place ? `${place} on spacehub. ${HUB_LINE}` : HUB_LINE),
-    url: `${origin}/${place}`,
+    url: `${origin}/${where}`,
     image: `${origin}/-/app/og.png`,
   };
 }

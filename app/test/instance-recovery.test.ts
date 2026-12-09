@@ -78,3 +78,12 @@ test("verify and restore POSTs use only the global recovery API and same-origin 
     await assert.rejects(instancePost("/restore", instanceRestoreBody(id, "/new")), /Full-instance recovery is not available/);
   } finally { globalThis.fetch = original; }
 });
+
+test("a file's own address opens it in Files; a hash still wins", async () => {
+  const { shareUrl } = await import("../src/router.ts");
+  const place = { space: "quirq", project: "quirq" };
+  assert.deepEqual(parseRoute("/quirq/quirq/files/Chat/tanker%20sim/README.md", ""), { page: "project", place, tab: "files", path: "Chat/tanker sim/README.md", as: "" });
+  assert.deepEqual(parseRoute("/quirq/quirq/files/Chat", "#/code"), { page: "project", place, tab: "code", ref: "", path: "" });
+  assert.equal(shareUrl(place, "Chat/tanker sim/README.md"), "/quirq/quirq/files/Chat/tanker%20sim/README.md");
+  assert.equal(shareUrl(place, ""), "/quirq/quirq");
+});

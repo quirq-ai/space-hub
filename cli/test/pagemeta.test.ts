@@ -61,6 +61,19 @@ test("a project shows its goal, a space its description, a private place only it
   }
 });
 
+test("a file's own address is titled by its path and described by its project", async () => {
+  const m = await module();
+  try {
+    const meta = await pageMeta(m.deps, behindProxy, 'quirq', 'quirq', {}, 1000, 'Chat/tanker sim/README.md');
+    assert.equal(meta.title, 'Chat/tanker sim/README.md · quirq/quirq · spacehub');
+    assert.equal(meta.description, 'Run the team in the open.');
+    assert.equal(meta.url, 'https://hub.quirq.dev/quirq/quirq/files/Chat/tanker%20sim/README.md');
+    assert.equal((await pageMeta(m.deps, behindProxy, 'acme', '', {}, 1000, 'x')).title, 'acme · spacehub', 'only inside a project');
+  } finally {
+    m.server.close();
+  }
+});
+
 test('a module that does not answer still gives a preview', async () => {
   const meta = await pageMeta({ internalHttp: 'http://127.0.0.1:1', db: 'spacehub' }, behindProxy, 'quirq', 'quirq', {});
   assert.equal(meta.description, `quirq/quirq on spacehub. ${HUB_LINE}`);

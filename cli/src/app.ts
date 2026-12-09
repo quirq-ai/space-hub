@@ -2,7 +2,8 @@
 // the hub's own pages here; the module still renders the code views
 // (tree, blob, raw, commits, commit, refs, activity) and the guide.
 //
-//   GET  /, /<space>, /<space>/<project>   the app's page (its path within a project is in the #hash);
+//   GET  /, /<space>, /<space>/<project>   the app's page (its path within a project is in the #hash,
+//        /<space>/<project>/files/<path>   or, for a file or folder, in the path);
 //                                          a visitor who is not signed in is sent from / to the
 //                                          hub's front project (visitorHome)
 //                                          (with link-preview tags: pagemeta.ts)
@@ -41,8 +42,9 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.map': 'application/json; charset=utf-8',
 };
-// Pages the proxy sends here: the hub, a space, a project.
-const PAGE = /^\/(?:([a-z0-9][a-z0-9-]*)(?:\/([A-Za-z0-9_.-]+))?)?\/?$/;
+// Pages the proxy sends here: the hub, a space, a project, and a file or
+// folder's own address in a project (/<space>/<project>/files/<path>).
+const PAGE = /^\/(?:([a-z0-9][a-z0-9-]*)(?:\/([A-Za-z0-9_.-]+)(?:\/files\/([^?#]+?))?)?)?\/?$/;
 const MAX_BODY = 64 * 1024;
 
 export interface AppDeps {
@@ -241,14 +243,20 @@ export async function handleApp(deps: AppDeps, req: http.IncomingMessage, res: h
 
   const page = req.method === 'GET' || req.method === 'HEAD' ? PAGE.exec(route) : null;
   if (page) {
-    const [, space, project] = page;
+    const [, space, project, filePart] = page;
+    let file = '';
+    try {
+      file = filePart ? decodeURIComponent(filePart) : '';
+    } catch {
+      file = '';
+    }
     const landing = space ? null : await visitorLanding(deps, req);
     if (landing) {
       res.writeHead(302, { location: landing, 'cache-control': 'no-store' });
       res.end();
       return true;
     }
-    const meta = await pageMeta(deps, req, space, project);
+    const meta = await pageMeta(deps, req, space, project, process.env, Date.now(), file);
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': APP_CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' });
     res.end(appPage(deps.dir, meta.title, meta));
     return true;
