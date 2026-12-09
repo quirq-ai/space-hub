@@ -758,7 +758,13 @@ use `?p=<path>`.
 
 ## Install the client
 
-Install it the same way you'd install gh:
+From npm (Node 22+ and git):
+
+```sh
+npm install --global spacehub
+```
+
+Or from a checkout, the same way you'd install gh:
 
 ```sh
 scripts/install-cli.sh                    # puts spacehub + git-remote-spacehub on PATH (Node 22+, git)
