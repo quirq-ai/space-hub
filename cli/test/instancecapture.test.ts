@@ -73,7 +73,7 @@ function fixture(t: { after(fn: () => void): void }) {
     [configFile, tar([{ name: 'Caddyfile', bytes: fs.readFileSync(configFile) }])],
   ]);
   const containers = new Map<string, any>([
-    [MAIN, { Id: MAIN, Name: '/main', Image: MAIN_IMAGE, Config: { Env: ['SPACETIME_ROOT=/data', 'SPACEHUB_DB=spacehub', `SPACEHUB_GITHUB_CLIENT_SECRET=${OAUTH}`, 'SPACEHUB_XO_KEY=private-xo-key'], Entrypoint: ['spacehub-server'], Labels: { 'com.docker.compose.service': 'spacehub' } }, State: { Running: true, ExitCode: 0 }, HostConfig: { RestartPolicy: { Name: 'unless-stopped' } }, Mounts: [{ Type: 'volume', Name: 'private-hub-data', Source: hubData, Destination: '/data', RW: true }, { Type: 'tmpfs', Source: '', Destination: '/tmp' }] }],
+    [MAIN, { Id: MAIN, Name: '/main', Image: MAIN_IMAGE, Config: { Env: ['SPACETIME_ROOT=/data', 'SPACEHUB_DB=spacehub', `SPACEHUB_GITHUB_CLIENT_SECRET=${OAUTH}`, 'SPACEHUB_XO_KEY=private-xo-key', 'SPACEHUB_XO_EXTRA_KEYS=dev-xo-key-one,dev-xo-key-two'], Entrypoint: ['spacehub-server'], Labels: { 'com.docker.compose.service': 'spacehub' } }, State: { Running: true, ExitCode: 0 }, HostConfig: { RestartPolicy: { Name: 'unless-stopped' } }, Mounts: [{ Type: 'volume', Name: 'private-hub-data', Source: hubData, Destination: '/data', RW: true }, { Type: 'tmpfs', Source: '', Destination: '/tmp' }] }],
     [TLS, { Id: TLS, Name: '/tls', Image: TLS_IMAGE, Config: { Env: ['TLS_SECRET=certificate-account-secret'], Entrypoint: ['caddy'] }, State: { Running: true, ExitCode: 0 }, Mounts: [{ Type: 'volume', Name: 'tls-state', Source: tlsData, Destination: '/data', RW: true }, { Type: 'bind', Source: configFile, Destination: '/etc/caddy/Caddyfile', RW: false }] }],
     [STOPPED, { Id: STOPPED, Name: '/stopped', Image: MAIN_IMAGE, Config: { Env: ['WORKER_KEY=private-worker-key'], Entrypoint: ['worker'] }, State: { Running: false, ExitCode: 137 }, Mounts: [] }],
   ]);
@@ -109,7 +109,7 @@ function fixture(t: { after(fn: () => void): void }) {
     calls.push(args.slice());
     assert.equal(args[0], 'cp'); assert.equal(args[2], '-'); assert.equal(args.length, 3);
     if (!restartDuringCopy) assert.ok([...containers.values()].every(item => !item.State.Running), 'mount capture ran before all selected containers stopped');
-    if (failCopy) throw new Error(`copy failed ${OAUTH}`);
+    if (failCopy) throw new Error(`copy failed ${OAUTH} dev-xo-key-two`);
     const split = args[1].indexOf(':');
     const container = containers.get(args[1].slice(0, split));
     const mount = container.Mounts.find((item: any) => item.Destination === args[1].slice(split + 1));
@@ -226,7 +226,7 @@ test('running containers are never stopped or copied without explicit permission
 
 test('copy failures restore original running state, redact secrets and publish no partial snapshot', async t => {
   const f = fixture(t); f.setFailCopy();
-  await assert.rejects(f.capture(), error => error instanceof Error && /copy failed/.test(error.message) && !error.message.includes(OAUTH));
+  await assert.rejects(f.capture(), error => error instanceof Error && /copy failed/.test(error.message) && !error.message.includes(OAUTH) && !error.message.includes('dev-xo-key-two'));
   assert.equal(f.containers.get(MAIN).State.Running, true);
   assert.equal(f.containers.get(TLS).State.Running, true);
   assert.equal(f.containers.get(STOPPED).State.Running, false);
