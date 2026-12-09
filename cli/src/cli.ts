@@ -22,6 +22,7 @@ import { cloneProject, findManifest, SpaceSync, writeManifest } from './spacesyn
 import { DEFAULT_HUB_HOST, githubTokenTarget, hubUrl, parseHubUrl, REMOTE } from './url';
 import { deviceSignIn } from './devicelogin';
 import { instanceSubhubCommand } from './instancesubhub';
+import { INVITE_DAYS, INVITE_USES, inviteCode, inviteUrl } from './invitelink';
 
 quietSdkLogs();
 
@@ -69,6 +70,7 @@ SPACES
   space edit <space> [--description <text>] [--github <org>]   Describe it; an org takes its picture from a GitHub org ("" clears)
   space delete <org> --yes                 Delete an empty org
   space member add <space> <name> [--owner]   Add a builder as a member (or owner)
+  space invite <org> [--revoke]               An invite link to join an org as a member (or turn them off)
   space member remove <space> <name>          (a member can remove itself)
   space member list <space>
   space clone <space> [<dir>]              Clone every project of a space into one folder
@@ -1060,6 +1062,23 @@ async function spaceMember(args: string[]) {
   }
 }
 
+// space invite <org> [--revoke]: an invite link anyone can open to join as a
+// member (7 days, 25 people), or turn off every open one.
+async function spaceInvite(args: string[]) {
+  const revoke = bool(args, '--revoke', '--off');
+  const space = (args.find(a => !a.startsWith('--')) ?? die('usage: spacehub space invite <org> [--revoke]')).toLowerCase();
+  const { conn } = await open();
+  if (revoke) {
+    await conn.reducers.revokeSpaceInvites({ space });
+    out(`every open invite link to ${space} is turned off`);
+    return;
+  }
+  const code = inviteCode();
+  await conn.reducers.createSpaceInvite({ space, code, days: INVITE_DAYS, maxUses: INVITE_USES });
+  out(inviteUrl(webUrl(loadConfig().server), space, code));
+  note(`Anyone who opens it and signs in with GitHub joins ${space} as a member: for ${INVITE_DAYS} days, up to ${INVITE_USES} people. Turn it off with: spacehub space invite ${space} --revoke`);
+}
+
 // space link <space> <github account> | --sync | --remove
 async function spaceLink(args: string[]) {
   const sync = bool(args, '--sync');
@@ -1536,6 +1555,7 @@ async function main() {
       case 'edit': return spaceEdit(args);
       case 'delete': return spaceDelete(args);
       case 'member': case 'members': return spaceMember(args);
+      case 'invite': return spaceInvite(args);
       case 'clone': return spaceClone(args);
       case 'who': return spaceWho(args);
       case 'link': return spaceLink(args);

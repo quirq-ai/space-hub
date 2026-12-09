@@ -44,6 +44,7 @@ import { handleXo, xoConfig } from './xo';
 import { CALLBACK_ROUTE, ConnectGithub, finishSignIn, offerFor, START_ROUTE, startSignIn, STATE_COOKIE, WAIT_SECONDS, xoSignInConfig } from './xosignin';
 import * as githubWeb from './githubsignin';
 import { appDir, handleApp } from './app';
+import { handleInvites } from './invites';
 import { explainSpace, handleRooms } from './rooms';
 import { Reply, select } from './admin';
 import { agentSpacesOwnedBy, beginConnect, CONNECT_CALLBACK, handleWorkers } from './workers';
@@ -556,6 +557,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
   }, req, res)) return;
   if (await handleWorkers(WORKERS, { sessionOf, placesOf, appendChat, sameOrigin, callbackUrl: r => callbackOf(r, CONNECT_CALLBACK) }, req, res, url)) return;
   if (await handleRooms(ROOMS, req, res, url)) return;
+  if (await handleInvites({ withConn }, req, res, url)) return;
   if (await handleApp({ dir: APP_DIR, internalHttp: INTERNAL_HTTP, db: DB, withConn, sessionOf, operator: recoveryOperator }, req, res, url)) return;
 
   if (route === '/-/login') {

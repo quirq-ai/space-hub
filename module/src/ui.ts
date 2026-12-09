@@ -773,6 +773,16 @@ ${sp.description ? `<p class="desc">${esc(sp.description)}</p>` : ''}${this.buil
       case 'space_member_added':
         line = `${who} added ${member} to ${top} as ${e.text === 'owner' ? 'an owner' : 'a member'}`;
         break;
+      case 'space_member_joined':
+        line = `${who} joined ${top} with an invite link`;
+        break;
+      case 'space_invite_created':
+        line = `${who} made an invite link to ${top}`;
+        more = esc(e.text);
+        break;
+      case 'space_invites_revoked':
+        line = `${who} turned off the invite links to ${top}`;
+        break;
       case 'space_member_removed':
         line = e.subject === e.agent ? `${who} left ${top}` : `${who} removed ${member} from ${top}`;
         break;

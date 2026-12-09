@@ -1,12 +1,12 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Bot, Building2, Download, FolderGit2, GitCommitHorizontal, Github, Image as ImageIcon, LayoutTemplate, Plus, Target, User, Users } from "lucide-react";
+import { Bot, Building2, Download, FolderGit2, GitCommitHorizontal, Github, Image as ImageIcon, LayoutTemplate, Link2, Plus, Target, User, UserPlus, Users } from "lucide-react";
 import { Meter } from "./goal";
-import { activeBy, activityLine, kindLabel, latestOf, newestBy, placeUrl, setSpacePicture, size, type AgentInfo, type SpaceMeta, type View } from "@/api";
+import { activeBy, activityLine, kindLabel, latestOf, makeInvite, newestBy, placeUrl, revokeInvites, setSpacePicture, size, type AgentInfo, type SpaceMeta, type View } from "@/api";
 import type { Entry } from "@/lib/types";
 import { Browser, Glyph } from "@/ui/cards";
 import { hashOf, onLink } from "@/router";
 import { ClaudeOnboard } from "@/components/claude-onboard";
-import { Ago, Avatar, AvatarStack, CommandTabs, Empty, Popover, SkeletonRows } from "@/ui/primitives";
+import { Ago, Avatar, AvatarStack, CommandTabs, CopyButton, Empty, Popover, SkeletonRows } from "@/ui/primitives";
 import { ActivityStream, HereNow, PageHeader, People, placeOf, Tabs } from "./common";
 import { ChatSection } from "./chat-section";
 import { ExplainChat } from "./explain-chat";
@@ -34,6 +34,7 @@ export function SpacePage({ name, tab, view, error, me, signIn, seen }: { name: 
       subtitle={meta.description || (meta.kind === "agent" ? `An agent of ${meta.parent}` : meta.kind === "org" ? "An org on this hub" : `@${name}`)}
       actions={<>
         <Popover label="Clone" icon={<Download size={15} />}><div className="popover-title">Clone every project of {name}</div><CommandTabs tabs={[{ label: "spacehub", lines: [`spacehub space clone ${name}`] }]} note={<>Then keep them all in step: <code>spacehub space sync --watch --auto</code></>} /></Popover>
+        {meta.kind === "org" && canManage && <Popover label="Invite" icon={<UserPlus size={15} />} width={400}><InviteLink space={name} /></Popover>}
         {meta.kind === "org" && canManage && <Popover label="Picture" icon={<ImageIcon size={15} />} width={380}><OrgPicture name={name} login={meta.githubLogin} /></Popover>}
         {me && (meta.owners.includes(me) || meta.members.includes(me)) && <a className="button" href="/-/new"><Plus size={15} />New project</a>}
       </>}>
@@ -162,6 +163,28 @@ export function AgentList({ space, kind, agents, canManage }: { space: string; k
         detail: agent.description || undefined, latest: { text: roleNote(agent) }, time: agent.running[0]?.since,
       })) }))} />
   </>;
+}
+
+/** For an org's owners: a link anyone can open to join as a member, and a way to turn the links off. */
+function InviteLink({ space }: { space: string }) {
+  const [link, setLink] = useState<{ url: string; days: number; maxUses: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setNote("");
+    try { await fn(); } catch (problem) { setNote(problem instanceof Error ? problem.message : String(problem)); } finally { setBusy(false); }
+  };
+  return <div className="invite-link">
+    <div className="popover-title">Invite people to {space}</div>
+    <p className="quiet">Anyone who opens the link and signs in with GitHub joins as a member: they push to every project of {space}.</p>
+    {link ? <>
+      <div className="command"><code>{link.url}</code><CopyButton text={link.url} label="Copy invite link" /></div>
+      <p className="quiet">Works for {link.days} days, for up to {link.maxUses} people.</p>
+    </> : <button type="button" className="button primary" disabled={busy} onClick={() => void run(async () => setLink(await makeInvite(space)))}><Link2 size={15} />Make an invite link</button>}
+    <button type="button" className="button ghost small" disabled={busy} onClick={() => void run(async () => { await revokeInvites(space); setLink(null); setNote("Every open invite link is turned off."); })}>Turn off all invite links</button>
+    {note && <p className="quiet" role="status">{note}</p>}
+  </div>;
 }
 
 /** For an org's owners: show a GitHub organization's picture for the org, or go back to the default. */
