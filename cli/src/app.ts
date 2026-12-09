@@ -2,12 +2,12 @@
 // the hub's own pages here; the module still renders the code views
 // (tree, blob, raw, commits, commit, refs, activity) and the guide.
 //
-//   GET  /, /<space>, /<space>/<project>   the app's page (its path within a project is in the #hash,
-//        /<space>/<project>/files/<path>   or, for a file or folder, in the path);
+//   GET  /, /<space>, /<space>/<project>   the app's page (its path within a project is in the #hash);
 //                                          a visitor who is not signed in is sent from / to the
 //                                          hub's front project (visitorHome)
 //                                          (with link-preview tags: pagemeta.ts)
 //   GET  /robots.txt                       what crawlers may fetch
+//   GET  /<space>/<project>/files/<path>   the same page, for a file or folder's own address
 //   GET  /-/app/<file>                     the app's script, styles and images (built from app/)
 //   GET  /-/api/view?space=&project=&path= the hub, a space or a project as folders and files
 //                                          (the module's /api, see module/src/workspace.ts)
