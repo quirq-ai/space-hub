@@ -24,10 +24,10 @@ const GIT_TIMEOUT_MS = 30 * 60 * 1000;
 // git finds git-remote-quirq on PATH; also look next to this bundle.
 const HELPER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../bin');
 
-// git runs on repositories from anywhere: it never sees the xo key or the
+// git runs on repositories from anywhere: it never sees the xo keys or the
 // admin's token, except as SPACEHUB_TOKEN when it pushes into the hub.
 function childEnv() {
-  const { SPACEHUB_XO_KEY: _key, SPACEHUB_ADMIN_TOKEN: _admin, ...rest } = process.env;
+  const { SPACEHUB_XO_KEY: _key, SPACEHUB_XO_EXTRA_KEYS: _extra, SPACEHUB_ADMIN_TOKEN: _admin, ...rest } = process.env;
   return rest;
 }
 

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { handleXo, type XoConfig } from '../src/xo.ts';
+import { extraKeysOf, handleXo, type XoConfig } from '../src/xo.ts';
 
 const KEY = 'k'.repeat(40);
 const SUBJECT = 'user_2abc';
@@ -188,4 +188,25 @@ test('other paths are not the xo API', async () => {
   assert.equal(await handleXo(cfg, { url: '/-/login' } as http.IncomingMessage, res), false);
   assert.equal(await handleXo(null, { url: '/-/api/xo/v1/records/a' } as http.IncomingMessage, res), false);
   close();
+});
+
+test('another xo server gets in with its own key from SPACEHUB_XO_EXTRA_KEYS, and only with it', async () => {
+  const { db, ask, close, cfg } = await setup();
+  const DEV = 'd'.repeat(40);
+  assert.equal((await ask('GET', `records/${SUBJECT}`, undefined, DEV)).status, 401);
+  assert.equal(db.seen.length, 0);
+  cfg.extraKeys = [DEV];
+  assert.deepEqual(await ask('GET', `records/${SUBJECT}`, undefined, DEV), { status: 200, body: { version: 0, doc: null } });
+  assert.equal((await ask('GET', `records/${SUBJECT}`)).status, 200); // the main key still works
+  assert.equal((await ask('GET', `records/${SUBJECT}`, undefined, DEV.slice(1))).status, 401);
+  close();
+});
+
+test('SPACEHUB_XO_EXTRA_KEYS: each at least 32 characters, none repeated, never the main key', () => {
+  const main = 'm'.repeat(32);
+  assert.deepEqual(extraKeysOf('', main), []);
+  assert.deepEqual(extraKeysOf(` ${'a'.repeat(32)} ,, ${'b'.repeat(33)} `, main), ['a'.repeat(32), 'b'.repeat(33)]);
+  assert.throws(() => extraKeysOf('short', main), /at least 32/);
+  assert.throws(() => extraKeysOf(`${'a'.repeat(32)},${'a'.repeat(32)}`, main), /its own/);
+  assert.throws(() => extraKeysOf(main, main), /its own/);
 });
