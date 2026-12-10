@@ -33,7 +33,7 @@ import { visitorLanding, visitorShowcase } from './visitor';
 import { metaTags, pageMeta, robotsTxt, type PageMeta } from './pagemeta';
 
 export const APP_CSP =
-  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; frame-src 'self' https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; manifest-src 'self'; frame-src 'self' https:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 const TYPES: Record<string, string> = {
   '.js': 'text/javascript; charset=utf-8',
@@ -41,6 +41,7 @@ const TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.map': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 // Pages the proxy sends here: the hub, a space, a project, and a file or
 // folder's own address in a project (/<space>/<project>/files/<path>).
@@ -86,7 +87,7 @@ function esc(text: string) {
 
 export function appPage(dir: string, title: string, meta?: PageMeta) {
   const v = versionOf(dir);
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${meta ? metaTags(meta) : ''}<link rel="icon" href="/-/app/quirq-icon.svg"><script src="/-/app/theme.js?v=${v}"></script><link rel="stylesheet" href="/-/app/app.css?v=${v}"></head><body><div id="root"></div><script type="module" src="/-/app/app.js?v=${v}"></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>${meta ? metaTags(meta) : ''}<link rel="icon" href="/-/app/quirq-icon.svg"><link rel="apple-touch-icon" href="/-/app/apple-touch-icon.png"><link rel="manifest" href="/-/app/manifest.webmanifest"><meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark)"><meta name="apple-mobile-web-app-title" content="spacehub"><script src="/-/app/theme.js?v=${v}"></script><link rel="stylesheet" href="/-/app/app.css?v=${v}"></head><body><div id="root"></div><script type="module" src="/-/app/app.js?v=${v}"></script></body></html>`;
 }
 
 function json(res: http.ServerResponse, status: number, value: unknown, extra: Record<string, string> = {}) {
