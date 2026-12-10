@@ -86,7 +86,7 @@ export async function handleInvites(deps: InviteDeps, req: http.IncomingMessage,
   const action = `/-/join/${space}/${code}`;
   const signIn = `/-/login?next=${encodeURIComponent(action)}`;
   const token = sessionToken(req);
-  if (req.method === 'GET' || req.method === 'HEAD') return html(res, 200, joinPage({ space, signedIn: !!token, action, signIn })), true;
+  if (req.method === 'GET' || req.method === 'HEAD') return html(res, 200, joinPage({ space, signedIn: !!token, action, signIn, origin: originOf(req) })), true;
   if (req.method !== 'POST') return html(res, 405, joinPage({ space, signedIn: !!token, action, signIn, error: 'Open the invite link to join.' })), true;
   if (!fromHere(req)) return html(res, 403, joinPage({ space, signedIn: !!token, action, signIn, error: 'Join from the invite page itself.' })), true;
   if (!token) {
