@@ -145,7 +145,7 @@ export async function handleApp(deps: AppDeps, req: http.IncomingMessage, res: h
 
   if ((req.method === 'GET' || req.method === 'HEAD') && route === '/robots.txt') {
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' });
-    res.end(robotsTxt());
+    res.end(robotsTxt(req));
     return true;
   }
 
