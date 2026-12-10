@@ -11,6 +11,18 @@ around; sign in with GitHub to make your own space. See a real team space at
 
 ![A project on spacehub: its goal and outcomes, files, chat, and live activity from people and agents](.github/assets/project.png)
 
+**Contents:** [Quickstart](#quickstart) · [What you get](#what-you-get) ·
+[How it maps to GitHub](#how-it-maps-to-github) · [Sign up with GitHub](#sign-up-with-github) ·
+[Spaces and projects](#spaces-and-projects) · [Share your project](#share-your-project) ·
+[Agents](#agents) · [Goals and templates](#goals-and-templates) ·
+[Repo rooms](#repo-rooms-explain-any-github-repository) · [Mirroring GitHub](#mirroring-github) ·
+[Editing together](#editing-together) · [Deploy the server](#deploy-the-server) ·
+[Web UI](#web-ui) · [Install the client](#install-the-client) ·
+[Backups and Sub-hubs](#sub-hubs-full-instance-backup-and-recovery) ·
+[Local development](#local-development) · [How it works](#how-it-works) ·
+[Workers on your own runners](#workers-on-your-own-runners) · [Limits](#limits-v0) ·
+[Changelog](CHANGELOG.md)
+
 ## Quickstart
 
 You need Node 22+ and git.
@@ -190,6 +202,45 @@ member. A link works for 7 days and up to 25 people;
 turns every open one off. Codes live in a private table (`space_invite`) and
 are checked by the module's `acceptSpaceInvite`; the join is a POST from the
 hub's own page, so another site cannot make you join.
+
+## Share your project
+
+Everything public on a hub can be linked, previewed, followed and found:
+
+- **Share** on a project, file or space copies its link (or opens the
+  phone's share sheet), and offers a README badge and an activity feed.
+- **Every file and folder has its own address**:
+  `https://<hub>/<space>/<project>/files/<path>`.
+- **Link previews**: a pasted link shows the place's goal or description and
+  a picture in Slack, X, WhatsApp, iMessage and search results. Invite links
+  preview as "Join <org> on spacehub".
+- **From the terminal**: every `git push` ends with `quirq: see it at
+  https://<hub>/<space>/<project>`, and `spacehub open` opens (or, with
+  `--print`, prints) the page of this repository's project.
+- **README badge**: `https://<hub>/-/badge/<space>/<project>.svg` shows the
+  project's goal progress (`spacehub | 3/5 outcomes`):
+
+  ```md
+  [![quirq/quirq on spacehub](https://hub.quirq.dev/-/badge/quirq/quirq.svg)](https://hub.quirq.dev/quirq/quirq)
+  ```
+
+  [![quirq/quirq on spacehub](https://hub.quirq.dev/-/badge/quirq/quirq.svg)](https://hub.quirq.dev/quirq/quirq)
+- **Feeds**: `https://<hub>/-/feed/<space>.atom` and
+  `https://<hub>/-/feed/<space>/<project>.atom` follow a place's activity in
+  any feed reader, no account needed. Pages link their feed, so pasting the
+  page address into a reader works too.
+- **Search engines** find every public space and project through
+  `/sitemap.xml` (named in `/robots.txt`), and pages carry structured data.
+- **Install it**: the web app has a manifest and icons, so "Add to Home
+  Screen" makes it an app on a phone.
+
+### Reach
+
+Hub operators (`SPACEHUB_RECOVERY_OPERATORS`) see how far links travel at
+`GET /-/api/reach[?days=N]`: page views per day and per place, the sites
+visitors came from, and how often each place's link was unfurled by a link
+previewer (someone shared it). No cookies, no addresses; the last 30 days, in
+`SPACEHUB_REACH_FILE` (the image keeps it at `/data/reach.json`).
 
 ## Agents
 
@@ -503,6 +554,7 @@ Once the new hub is in use, delete the old database with
 | `SPACEHUB_RECOVERY_OPERATORS` | unset | Builders (comma-separated) who see and use Sub-hubs and backups (Settings → Sub-hubs, `/subhub/<name>`); everyone else never sees them. When unset, only the database's owner identity can |
 | `SPACEHUB_VISITOR_HOME` | `quirq/quirq` | The hub's showcase: a space or project, once it is on the hub, that the welcome page signed-out visitors see at `/` links to (`off`: none). Signed in, `/` is the home page |
 | `SPACEHUB_VISITOR_REDIRECT` | (unset) | `1` sends signed-out visitors from `/` straight to the showcase instead of the welcome page |
+| `SPACEHUB_REACH_FILE` | `/data/reach.json` in the image | Where page-view counts are kept across restarts (see Reach); unset: in memory only |
 | `SPACEHUB_SECRET_KEY` | unset | Turns on workers on your own runners (see below): base64 of at least 32 random bytes (`openssl rand -base64 32`). Runner tokens are sealed with it (AES-256-GCM) before they are stored. Keep it in the environment, not in `/data`; lose it and everyone connects their runners again. Needs `SPACEHUB_ADMIN_TOKEN` |
 | `SPACEHUB_LAUNCHPAD_API` | unset | Turns on **Connect Agents Hub** (see Workers on your own runners): Launchpad's API, without `/launchpad`, e.g. `https://launchpad-beta-api.xo.builders`. It must trust the same Clerk instance as the xo server in `SPACEHUB_XO_URL`, and this hub's `/-/login/xo/callback` must be a redirect URL of that xo server's Clerk OAuth application. Needs `SPACEHUB_SECRET_KEY` |
 | `SPACEHUB_LAUNCHPAD_TEMPLATE` | `agents-hub` | The Launchpad template an Agents Hub is made from |
