@@ -40,3 +40,14 @@ test('the page asks a visitor to sign in first, a builder to press Join, and sho
   assert.match(joinPage({ ...base, signedIn: true }), /<form method="post" action="\/-\/join\/acme\/c"><button[^>]*>Join acme<\/button>/);
   assert.match(joinPage({ ...base, signedIn: true, error: 'has <expired>' }), /has &#60;expired&#62;/);
 });
+
+test('a pasted invite previews as an invite to the org, without its code', () => {
+  const out = joinPage({ space: 'acme', signedIn: false, action: '/-/join/acme/secretcode', signIn: '/-/login', origin: 'https://h' });
+  assert.match(out, /<meta property="og:title" content="Join acme on spacehub">/);
+  assert.match(out, /<meta property="og:description" content="You're invited to join the org acme on spacehub/);
+  assert.match(out, /<meta property="og:image" content="https:\/\/h\/-\/app\/og.png">/);
+  assert.match(out, /<meta name="twitter:card" content="summary_large_image">/);
+  assert.ok(!/<meta[^>]*secretcode/.test(out), 'the code is not in the preview');
+  assert.ok(!joinPage({ space: 'acme', signedIn: false, action: '/a', signIn: '/l' }).includes('og:title'), 'only with an origin');
+  assert.ok(!joinPage({ space: 'acme', signedIn: false, action: '/a', signIn: '/l', origin: 'https://h', error: 'x' }).includes('og:title'), 'not on an error');
+});

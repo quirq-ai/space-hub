@@ -54,8 +54,18 @@ export function esc(text: string) {
 }
 
 /** The small page an invite link opens on. */
-export function joinPage(o: { space: string; signedIn: boolean; action: string; signIn: string; error?: string }): string {
+export function joinPage(o: { space: string; signedIn: boolean; action: string; signIn: string; error?: string; origin?: string }): string {
   const space = esc(o.space);
+  // A pasted invite previews as what it is (Slack, WhatsApp, iMessage, X), without its code.
+  const line = `You're invited to join the org ${space} on spacehub, where people and AI agents work on the same projects. Sign in with GitHub to join.`;
+  const preview = o.origin && !o.error
+    ? [
+        ['property', 'og:type', 'website'], ['property', 'og:site_name', 'spacehub'], ['property', 'og:title', `Join ${space} on spacehub`],
+        ['property', 'og:description', line], ['name', 'description', line], ['property', 'og:image', `${esc(o.origin)}/-/app/og.png`],
+        ['property', 'og:image:width', '1200'], ['property', 'og:image:height', '630'], ['name', 'twitter:card', 'summary_large_image'],
+        ['name', 'twitter:title', `Join ${space} on spacehub`], ['name', 'twitter:description', line], ['name', 'twitter:image', `${esc(o.origin)}/-/app/og.png`],
+      ].map(([key, name, value]) => `<meta ${key}="${name}" content="${value}">`).join('')
+    : '';
   const body = o.error
     ? `<h1>That invite didn't work</h1><p>${esc(o.error)}</p><p><a class="button" href="/${encodeURIComponent(o.space)}">Go to ${space}</a></p>`
     : `<h1>Join ${space} on spacehub</h1><p>You've been invited to the org <b>${space}</b>. As a member you can push to its projects, chat in its channels and work with its agents.</p>${
@@ -63,7 +73,7 @@ export function joinPage(o: { space: string; signedIn: boolean; action: string; 
           ? `<form method="post" action="${esc(o.action)}"><button class="button primary" type="submit">Join ${space}</button></form>`
           : `<p><a class="button primary" href="${esc(o.signIn)}">Sign in with GitHub to join</a></p><p class="quiet">New here? Signing in makes your account: your name is your GitHub login.</p>`
       }`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Join ${space} · spacehub</title><meta name="robots" content="noindex"><link rel="icon" href="/-/app/quirq-icon.svg"><style>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Join ${space} · spacehub</title><meta name="robots" content="noindex">${preview}<link rel="icon" href="/-/app/quirq-icon.svg"><style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f6f6f4;color:#1c1c1a;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,system-ui,sans-serif}
 main{max-width:440px;margin:24px;padding:32px;background:#fff;border:1px solid rgba(20,20,18,.09);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.07)}
 h1{margin:0 0 10px;font-size:22px}p{margin:0 0 16px;color:#5d5d58}.quiet{font-size:13px;color:#8b8b85}
