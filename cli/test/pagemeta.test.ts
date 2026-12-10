@@ -3,7 +3,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { forgetPageMeta, HUB_LINE, lineOf, metaTags, oneLine, originOf, pageMeta, robotsTxt } from '../src/pagemeta.ts';
+import { forgetPageMeta, HUB_LINE, jsonLd, lineOf, metaTags, oneLine, originOf, pageMeta, robotsTxt } from '../src/pagemeta.ts';
 
 // The module's API, asked without a session: quirq/quirq has a goal, acme a
 // description, secret/plan is private (404).
@@ -47,7 +47,7 @@ test("a project shows its goal, a space its description, a private place only it
   const m = await module();
   try {
     const project = await pageMeta(m.deps, behindProxy, 'quirq', 'quirq', {}, 1000);
-    assert.deepEqual(project, { title: 'quirq/quirq · spacehub', description: 'Run the team in the open.', url: 'https://hub.quirq.dev/quirq/quirq', image: 'https://hub.quirq.dev/-/app/og.png' });
+    assert.deepEqual(project, { title: 'quirq/quirq · spacehub', description: 'Run the team in the open.', url: 'https://hub.quirq.dev/quirq/quirq', image: 'https://hub.quirq.dev/-/app/og.png', project: 'quirq/quirq' });
     assert.equal((await pageMeta(m.deps, behindProxy, 'acme', '', {}, 1000)).description, 'Our team <3');
     assert.equal((await pageMeta(m.deps, behindProxy, 'secret', 'plan', {}, 1000)).description, `secret/plan on spacehub. ${HUB_LINE}`);
     assert.equal((await pageMeta(m.deps, behindProxy, '', '', {}, 1000)).description, HUB_LINE);
@@ -87,4 +87,19 @@ test('the tags are escaped and complete', () => {
 
 test('robots.txt lets crawlers fetch pages and the preview picture, not the hub\'s own routes', () => {
   assert.match(robotsTxt(), /Allow: \/-\/app\/\nDisallow: \/-\//);
+});
+
+test('pages carry structured data and their activity feed, and robots.txt names the sitemap', () => {
+  const project = metaTags({ title: 'quirq/quirq · spacehub', description: 'Run </script> it', url: 'https://h/quirq/quirq/files/README.md', image: 'https://h/-/app/og.png', project: 'quirq/quirq' });
+  assert.match(project, /<link rel="alternate" type="application\/atom\+xml" title="quirq\/quirq activity" href="https:\/\/h\/-\/feed\/quirq\/quirq.atom">/);
+  assert.ok(!project.includes('</script> it'), 'text cannot end the script');
+  const data = JSON.parse(jsonLd({ title: 't', description: 'Run </script> it', url: 'https://h/quirq/quirq/files/README.md', image: '', project: 'quirq/quirq' }));
+  assert.equal(data['@type'], 'SoftwareSourceCode');
+  assert.equal(data.codeRepository, 'https://h/quirq/quirq');
+  assert.equal(data.description, 'Run </script> it');
+  assert.match(metaTags({ title: 'acme · spacehub', description: 'd', url: 'https://h/acme', image: '' }), /href="https:\/\/h\/-\/feed\/acme.atom"/);
+  const hub = metaTags({ title: 'spacehub', description: 'd', url: 'https://h/', image: '' });
+  assert.ok(!hub.includes('atom'), 'the hub itself has no feed link');
+  assert.equal(JSON.parse(jsonLd({ title: 'spacehub', description: 'd', url: 'https://h/', image: '' }))['@type'], 'WebSite');
+  assert.match(robotsTxt(behindProxy, {}), /\nSitemap: https:\/\/hub.quirq.dev\/sitemap.xml\n$/);
 });

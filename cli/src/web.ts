@@ -45,6 +45,7 @@ import { CALLBACK_ROUTE, ConnectGithub, finishSignIn, offerFor, START_ROUTE, sta
 import * as githubWeb from './githubsignin';
 import { appDir, handleApp } from './app';
 import { handleInvites } from './invites';
+import { handleDiscover } from './discover';
 import { explainSpace, handleRooms } from './rooms';
 import { Reply, select } from './admin';
 import { agentSpacesOwnedBy, beginConnect, CONNECT_CALLBACK, handleWorkers } from './workers';
@@ -558,6 +559,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
   if (await handleWorkers(WORKERS, { sessionOf, placesOf, appendChat, sameOrigin, callbackUrl: r => callbackOf(r, CONNECT_CALLBACK) }, req, res, url)) return;
   if (await handleRooms(ROOMS, req, res, url)) return;
   if (await handleInvites({ withConn }, req, res, url)) return;
+  if (await handleDiscover({ internalHttp: INTERNAL_HTTP, db: DB }, req, res, url)) return;
   if (await handleApp({ dir: APP_DIR, internalHttp: INTERNAL_HTTP, db: DB, withConn, sessionOf, operator: recoveryOperator }, req, res, url)) return;
 
   if (route === '/-/login') {

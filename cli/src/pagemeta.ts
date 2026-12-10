@@ -21,6 +21,8 @@ export interface PageMeta {
   description: string;
   url: string;
   image: string;
+  /** "space/project" when the page is a project's (or a file in it). */
+  project?: string;
 }
 
 /** The address people reach this hub at, from the proxy's headers. */
@@ -84,6 +86,7 @@ export async function pageMeta(deps: { internalHttp: string; db: string }, req: 
     description: line || (place ? `${place} on spacehub. ${HUB_LINE}` : HUB_LINE),
     url: `${origin}/${where}`,
     image: `${origin}/-/app/og.png`,
+    ...(project ? { project: place } : {}),
   };
 }
 
@@ -108,12 +111,28 @@ export function metaTags(meta: PageMeta): string {
     ['name', 'twitter:description', meta.description],
     ['name', 'twitter:image', meta.image],
   ];
-  return `${tags.map(([key, name, value]) => `<meta ${key}="${name}" content="${esc(value)}">`).join('')}<link rel="canonical" href="${esc(meta.url)}">`;
+  return `${tags.map(([key, name, value]) => `<meta ${key}="${name}" content="${esc(value)}">`).join('')}<link rel="canonical" href="${esc(meta.url)}">${feedLink(meta)}<script type="application/ld+json">${jsonLd(meta)}</script>`;
+}
+
+/** A project's or space's activity feed, for feed readers that look for one (discover.ts). */
+function feedLink(meta: PageMeta): string {
+  const origin = /^https?:\/\/[^/]+/.exec(meta.url)?.[0];
+  const place = meta.project ?? /^https?:\/\/[^/]+\/([a-z0-9][a-z0-9-]*)$/.exec(meta.url)?.[1];
+  return origin && place ? `<link rel="alternate" type="application/atom+xml" title="${esc(place)} activity" href="${esc(`${origin}/-/feed/${place}.atom`)}">` : '';
+}
+
+/** Structured data for search engines: a project as source code, anything else as the site. Safe inside <script>. */
+export function jsonLd(meta: PageMeta): string {
+  const data = meta.project
+    ? { '@context': 'https://schema.org', '@type': 'SoftwareSourceCode', name: meta.project, description: meta.description, url: meta.url, codeRepository: meta.url.replace(/\/files\/.*$/, '') }
+    : { '@context': 'https://schema.org', '@type': 'WebSite', name: meta.title, description: meta.description, url: meta.url };
+  return JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
 }
 
 /** robots.txt: pages, code views and the preview picture may be fetched (X
  * shows no card when robots.txt keeps its image out); the hub's own API and
  * sign-in routes not. */
-export function robotsTxt(): string {
-  return 'User-agent: *\nAllow: /\nAllow: /-/app/\nDisallow: /-/\n';
+export function robotsTxt(req?: http.IncomingMessage, env: NodeJS.ProcessEnv = process.env): string {
+  const sitemap = req ? `Sitemap: ${originOf(req, env)}/sitemap.xml\n` : '';
+  return `User-agent: *\nAllow: /\nAllow: /-/app/\nDisallow: /-/\n${sitemap}`;
 }
