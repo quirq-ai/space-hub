@@ -13,7 +13,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { connect, errorMessage, findProject, listRefs, quietSdkLogs, snapshot, tables, type Conn } from './conn';
-import { parseHubUrl } from './url';
+import { pageUrl, parseHubUrl } from './url';
+import { loadConfig } from './config';
 import { git, objectsToSend, PackWriter, presentObjects, readObjects, type RawObject } from './git';
 
 const CHUNK_SIZE = 1024 * 1024; // must match the module
@@ -260,6 +261,8 @@ async function push(batch: string[]): Promise<string> {
       results.set(s.dst, `error ${s.dst} ${errorMessage(err).replace(/\n/g, ' ')}`);
     }
   }
+  // Every push ends with the page to share: where people see what just landed.
+  if (specs.some(s => results.get(s.dst)?.startsWith('ok '))) progress(`see it at ${pageUrl(hubServer ?? loadConfig().server, fullName)}`);
   return specs.map(s => results.get(s.dst)).join('\n') + '\n\n';
 }
 

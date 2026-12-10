@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { githubTokenTarget, hubUrl, parseHubUrl, serverOfHost } from '../src/url.ts';
+import { githubTokenTarget, hubUrl, pageUrl, parseHubUrl, serverOfHost } from '../src/url.ts';
 import { loadConfig, saveToken } from '../src/config.ts';
 
 test('quirq URLs name their hub; short and old ones mean the logged-in hub', () => {
@@ -52,4 +52,10 @@ test('the GitHub token goes only over https, and to another hub only after a yes
   for (const bad of ['http://hub.quirq.dev/x', 'http://hub.example.com/x', 'http://localhost.evil.com/x', 'http://127.0.0.1.evil.com/x', 'ftp://hub.quirq.dev/x'])
     assert.throws(() => githubTokenTarget(bad), /only over https/, bad);
   assert.throws(() => githubTokenTarget('https://u:p@hub.quirq.dev/x'), /login in it/);
+});
+
+test("a place's web page is its hub over http(s), or SPACEHUB_WEB", () => {
+  assert.equal(pageUrl('wss://hub.quirq.dev', 'alice/notes', {}), 'https://hub.quirq.dev/alice/notes');
+  assert.equal(pageUrl('ws://localhost:3000/', 'alice', {}), 'http://localhost:3000/alice');
+  assert.equal(pageUrl('ws://localhost:3000', 'alice/my notes', { SPACEHUB_WEB: 'http://localhost:8080/' }), 'http://localhost:8080/alice/my%20notes');
 });

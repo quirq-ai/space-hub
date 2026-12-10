@@ -19,7 +19,7 @@ import { agentTemplate } from './agenttemplate';
 import { Autosync, AutosyncLoop, AutosyncStop, conflictHelp, UNFINISHED, unfinishedWork } from './autosync';
 import { git } from './git';
 import { cloneProject, findManifest, SpaceSync, writeManifest } from './spacesync';
-import { DEFAULT_HUB_HOST, githubTokenTarget, hubUrl, parseHubUrl, REMOTE } from './url';
+import { DEFAULT_HUB_HOST, githubTokenTarget, hubUrl, pageUrl, parseHubUrl, REMOTE } from './url';
 import { deviceSignIn } from './devicelogin';
 import { instanceSubhubCommand } from './instancesubhub';
 import { INVITE_DAYS, INVITE_USES, inviteCode, inviteUrl } from './invitelink';
@@ -54,6 +54,8 @@ AUTH
                     orgs (its activity history stays); its name is free again  [--yes]
 
 SETUP
+  open [<space>[/<project>]]   Open a project's or space's page in the browser (this
+                    repository's hub project by default) and print its address  [--print]
   doctor          Check this machine: where the CLI is installed and whether your shell
                     finds it (with the PATH line to add if not), whether the install
                     survives a restart, the CLI vs the hub, and who you are signed in as
@@ -1491,6 +1493,33 @@ async function questionAnswer(args: string[]) {
   out(`answered ${id} in ${project}`);
 }
 
+// The web page of a project or space: the one named, else this repository's
+// hub project. Opened in the browser when there is one; always printed, so
+// it can be pasted anywhere.
+async function openPage(args: string[]) {
+  const print = args.includes('--print');
+  const named = args.find(a => !a.startsWith('-'));
+  if (named !== undefined && !/^[a-z0-9][a-z0-9-]*(?:\/[A-Za-z0-9_.-]+)?$/.test(named)) die('usage: spacehub open [<space>[/<project>]] [--print]');
+  let server = loadConfig().server;
+  let place = named;
+  if (!place) {
+    const found = await projectRemote();
+    if (!found) die('not in a hub project; name one: spacehub open <space>/<project>');
+    place = found.project;
+    const url = (await git(['remote', 'get-url', found.remote]).catch(() => '')).trim();
+    server = parseHubUrl(url)?.server ?? server;
+  }
+  const url = pageUrl(server, place);
+  out(url);
+  if (print || !process.stdout.isTTY) return;
+  const [command, ...rest] = process.platform === 'darwin' ? ['open'] : process.platform === 'win32' ? ['cmd', '/c', 'start', '""'] : ['xdg-open'];
+  try {
+    spawn(command, [...rest, url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+  } catch {
+    // No browser here: the address is printed above.
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const group = args.shift();
@@ -1499,6 +1528,7 @@ async function main() {
   if (!group || group === 'help' || group === '--help' || group === '-h') return out(HELP);
   if (group === '--version' || group === 'version') return out(`spacehub ${VERSION} (protocol ${PROTOCOL})`);
   if (group === 'doctor') return doctor();
+  if (group === 'open') return openPage(sub ? [sub, ...args] : args);
   if (group === 'subhub' || group === 'sub-hub') return instanceSubhubCommand(sub, args);
 
   if (group === 'auth') {
