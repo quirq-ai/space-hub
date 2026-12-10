@@ -70,3 +70,11 @@ export function parseHubUrl(raw: string): HubUrl | null {
   if (parts.length !== 2 || !PART.test(parts[0]) || !PART.test(parts[1])) return null;
   return { ...(server ? { server } : {}), project: `${parts[0]}/${parts[1]}` };
 }
+
+// The web page of a project or space: its hub's address over http(s), or
+// SPACEHUB_WEB when the web service runs on a port of its own (a local test
+// server), then the place.
+export function pageUrl(server: string, place: string, env: NodeJS.ProcessEnv = process.env): string {
+  const web = (env.SPACEHUB_WEB ?? server.replace(/^ws/, 'http')).replace(/\/+$/, '');
+  return `${web}/${place.split('/').map(encodeURIComponent).join('/')}`;
+}
