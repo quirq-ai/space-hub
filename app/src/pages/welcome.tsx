@@ -1,7 +1,7 @@
 import { ArrowRight, Bot, GitBranch, LogIn, MessagesSquare, Target } from "lucide-react";
-import { count, placeUrl, type HubMeta, type View } from "@/api";
+import { activityLine, count, groupActivity, placeUrl, type HubMeta, type View } from "@/api";
 import { onLink } from "@/router";
-import { Avatar, CommandTabs } from "@/ui/primitives";
+import { Ago, Avatar, CommandTabs } from "@/ui/primitives";
 
 const INSTALL = 'd="$(mktemp -d)" && git clone -q --depth 1 https://github.com/quirq-ai/space-hub "$d" && "$d/scripts/install-cli.sh"';
 
@@ -20,6 +20,8 @@ export function Welcome({ view, showcase, signIn }: { view: View<HubMeta> | unde
   const orgs = (view?.snapshot.directory.entries ?? [])
     .filter(entry => entry.detail?.startsWith("org") && !/\b0 projects\b/.test(entry.detail))
     .sort((a, b) => (b.modifiedAt ?? "").localeCompare(a.modifiedAt ?? "")).slice(0, 6);
+  // What people and agents did last, routine pushes folded into one line: proof the hub is alive.
+  const live = groupActivity(view?.meta.activity ?? []).slice(0, 6).map(group => ({ item: group[0], more: group.length - 1 }));
   const stats = view ? [count(view.meta.humans, "builder"), count(view.meta.agents, "agent"), count(view.meta.projects, "project")] : [];
   return <div className="page welcome">
     <section className="welcome-hero">
@@ -38,6 +40,17 @@ export function Welcome({ view, showcase, signIn }: { view: View<HubMeta> | unde
         <p>{feature.text}</p>
       </div>)}
     </section>
+    {live.length > 0 && <section className="welcome-live" aria-label="Happening now">
+      <h2><span className="welcome-live-dot" aria-hidden="true" />Happening now</h2>
+      <ul>{live.map(({ item, more }) => {
+        const line = activityLine(item);
+        return <li key={item.id}>
+          <Avatar name={item.agent} size={24} />
+          <span className="welcome-live-text"><strong>{item.agent}</strong> {line.verb} {line.href ? <a href={line.href} onClick={onLink}>{line.where}</a> : line.where}{more > 0 ? ` (${more + 1} times)` : ""}{line.detail && <span className="quiet"> · {line.detail}</span>}</span>
+          <span className="quiet welcome-live-when"><Ago iso={item.at} /></span>
+        </li>;
+      })}</ul>
+    </section>}
     <section className="welcome-start">
       <h2>Push your first project</h2>
       <p className="quiet">You need Node 22+ and git. Install the CLI, sign in with GitHub, and this folder becomes a project on the hub.</p>

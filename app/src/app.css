@@ -794,4 +794,12 @@ a.overview-tile:hover { border-color: var(--line-strong); text-decoration: none;
 .welcome-orgs a:hover { border-color: var(--line-strong); }
 .welcome-orgs a > span { display: flex; flex-direction: column; min-width: 0; font-size: 13px; }
 .welcome-orgs .quiet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.welcome-live { margin: 0 0 32px; }
+.welcome-live h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+.welcome-live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--status-online, var(--green)); box-shadow: 0 0 0 3px var(--green-soft); }
+.welcome-live ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }
+.welcome-live li { display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-size: 13px; }
+.welcome-live li + li { border-top: 1px solid var(--line); }
+.welcome-live-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.welcome-live-when { flex: none; font-size: 12px; }
 @media (max-width: 640px) { .welcome-features { grid-template-columns: 1fr; } .welcome-hero { padding-top: 24px; } .welcome-hero h1 { font-size: 30px; } .welcome-actions .button { width: 100%; justify-content: center; } }
