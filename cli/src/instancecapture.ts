@@ -156,7 +156,7 @@ export async function captureDeployment(options: CaptureDeploymentOptions, deps:
   noLinks(parent);
   const stage = fs.mkdtempSync(path.join(parent, '.instance-capture-'));
   const notes = ['Only explicitly selected containers are captured. External databases, object stores, DNS and other external services are not included.', 'Each container rootfs archive preserves its merged base and writable filesystem. Docker export excludes mounted volume contents; those are captured separately under volumes/.', 'Persistent mount TAR archives retain Docker archive ownership, modes and link metadata without extraction. Restore materializes these archives only; host-side volume restoration must apply their metadata. ACLs and extended attributes depend on Docker archive support.'];
-  const secrets = initial.flatMap(container => (container.Config.Env ?? []).filter(value => /(?:TOKEN|SECRET|PASSWORD|KEY|CREDENTIAL|AUTHORIZATION)=/i.test(value)).map(value => value.slice(value.indexOf('=') + 1)).filter(value => value.length >= 4));
+  const secrets = initial.flatMap(container => (container.Config.Env ?? []).filter(value => /(?:TOKENS?|SECRETS?|PASSWORDS?|KEYS?|CREDENTIALS?|AUTHORIZATION)=/i.test(value)).flatMap(value => { const whole = value.slice(value.indexOf('=') + 1); return [whole, ...whole.split(',').map(part => part.trim())]; }).filter(value => value.length >= 4).sort((a, b) => b.length - a.length));
   const safeError = (error: unknown) => secrets.reduce((message, secret) => message.split(secret).join('[redacted]'), error instanceof Error ? error.message : String(error));
   let snapshot: Snapshot | undefined;
   let failure: string | undefined;

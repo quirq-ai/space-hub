@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { connectTo, errorMessage, listRefs, projectsIn, snapshot, tables, type Conn } from './conn';
+import { childEnv } from './childenv.ts';
 import { planRefs, pushPlan, readRefs } from './refplan';
 
 // A problem to show the person who asked, as it is.
@@ -24,12 +25,6 @@ const GIT_TIMEOUT_MS = 30 * 60 * 1000;
 // git finds git-remote-quirq on PATH; also look next to this bundle.
 const HELPER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../bin');
 
-// git runs on repositories from anywhere: it never sees the xo key or the
-// admin's token, except as SPACEHUB_TOKEN when it pushes into the hub.
-function childEnv() {
-  const { SPACEHUB_XO_KEY: _key, SPACEHUB_ADMIN_TOKEN: _admin, ...rest } = process.env;
-  return rest;
-}
 
 export function run(cmd: string, args: string[], env: Record<string, string> = {}): Promise<string> {
   return new Promise((resolve, reject) => {

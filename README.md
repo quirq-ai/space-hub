@@ -494,6 +494,7 @@ Once the new hub is in use, delete the old database with
 | `SPACEHUB_ACCOUNTS` | `github` | How people sign up: `github` (with a GitHub account, see Sign up with GitHub), `open` (anyone registers a name) or `xo` (nobody: only xo's API makes builders). Set on every start |
 | `SPACEHUB_GITHUB_CLIENT_ID`, `SPACEHUB_GITHUB_CLIENT_SECRET` | unset | The hub's GitHub OAuth App, both or neither: the website's "Sign in with GitHub" (callback `https://<hub>/-/login/github/callback`), and the CLI's sign-in through GitHub's device flow with a scope-less token, refusing other tokens (see Sign up with GitHub) |
 | `SPACEHUB_XO_KEY` | unset | Turns on xo.quirq.dev's API, which signs xo's users in as the GitHub account connected to their XO account whatever `SPACEHUB_ACCOUNTS` says, the website's "Sign in with xo", and xo's requirement for launching agents (see xo below) |
+| `SPACEHUB_XO_EXTRA_KEYS` | unset | More xo servers allowed into xo's API, comma-separated, one key each (32 characters or more, none the same as `SPACEHUB_XO_KEY`), such as a development xo server on a development Clerk instance next to xo.quirq.dev on production Clerk. They read and write xo records and make builders exactly as the main one does (Clerk user ids never repeat across instances); "Sign in with xo" and Connect Agents Hub stay with `SPACEHUB_XO_URL`. Each extra key can act as any builder on this hub, production's included: protect it like `SPACEHUB_XO_KEY`. A GitHub account links to one xo user, the last to sign in with it, so someone using both servers moves that link (and the builder's display name) each time they switch. Change a key in `.env`, then `docker compose up -d` (a plain restart keeps the old environment; after pulling new code, `up -d --build`) |
 | `SPACEHUB_XO_URL` | `https://xo.quirq.dev` | The xo server the website's "Sign in with xo" asks (`off`: no button). https, or http to this machine |
 | `SPACEHUB_BACKUP_MINUTES` | `60` | How often the hub backs up its own data folder while it runs, for Sub-hubs to copy (`0`: never; see The hub's own backups). Only without `SPACEHUB_RECOVERY_DIR` or `_URL` |
 | `SPACEHUB_ACTIVITY_DIR` | `/data/activity` | Where the web service journals every activity row, append-only (see Activity; `off`: not at all). Only without `SPACEHUB_RECOVERY_DIR` or `_URL` |
@@ -1372,8 +1373,10 @@ reducers (`xo_put_record`, compare-and-swap on the record's version,
   token with GitHub, then makes the builder with `github_link_builder` (see
   `cli/src/signin.ts`). It is off only with `SPACEHUB_ACCOUNTS=xo`.
 - **Turn it on** by setting `SPACEHUB_XO_KEY` (32 characters or more, the same
-  value as xo.quirq.dev's `XO_HUB_KEY`). The web service then answers
-  `/-/api/xo/v1/` (see `cli/src/xo.ts`) with that key only, acting as the
+  value as xo.quirq.dev's `XO_HUB_KEY`). A second xo server (say a development one on
+  its own Clerk instance) gets its own key in `SPACEHUB_XO_EXTRA_KEYS`, set as
+  that server's `XO_HUB_KEY`. The web service then answers
+  `/-/api/xo/v1/` (see `cli/src/xo.ts`) with those keys only, acting as the
   admin over SpacetimeDB's HTTP API inside the container. People still sign
   up with GitHub (or as `SPACEHUB_ACCOUNTS` says); `SPACEHUB_ACCOUNTS=xo`
   leaves xo as the only source of builders. Names are shared: a second name

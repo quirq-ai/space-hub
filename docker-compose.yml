@@ -22,6 +22,7 @@ services:
       SPACEHUB_DB: ${SPACEHUB_DB:-spacehub}
       SPACEHUB_ACCOUNTS: ${SPACEHUB_ACCOUNTS:-github}
       SPACEHUB_XO_KEY: ${SPACEHUB_XO_KEY:-}  # empty: the xo API stays off
+      SPACEHUB_XO_EXTRA_KEYS: ${SPACEHUB_XO_EXTRA_KEYS:-}  # more xo servers, one key each (README)
       SPACEHUB_GITHUB_CLIENT_ID: ${SPACEHUB_GITHUB_CLIENT_ID:-}  # both empty: sign in with gh's token
       SPACEHUB_GITHUB_CLIENT_SECRET: ${SPACEHUB_GITHUB_CLIENT_SECRET:-}
       SPACEHUB_SECRET_KEY: ${SPACEHUB_SECRET_KEY:-}  # empty: connecting runners stays off

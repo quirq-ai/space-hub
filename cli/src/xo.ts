@@ -15,7 +15,10 @@
 //                                  builder the user has, else one named after the xo username
 //
 // Every request carries `Authorization: Bearer $SPACEHUB_XO_KEY`; without that
-// variable the routes do not exist. The service reads and writes the private
+// variable the routes do not exist. SPACEHUB_XO_EXTRA_KEYS (comma-separated)
+// lets more xo servers in, such as one on a development Clerk instance next to
+// the production one: each has its own key, so one can be revoked alone. Clerk
+// user ids are unique across instances, so their records never meet. The service reads and writes the private
 // xo tables as the hub admin (admin.ts).
 import http from 'node:http';
 import crypto from 'node:crypto';
@@ -29,25 +32,43 @@ const SUBJECT = /^[A-Za-z0-9_]{1,64}$/;
 
 export interface XoConfig extends AdminHttp {
   key: string; // shared with xo.quirq.dev
+  extraKeys?: string[]; // other xo servers' keys (SPACEHUB_XO_EXTRA_KEYS)
   github?: GithubApi; // asked whether an xo username is someone's GitHub login
 }
 
 // `http` is SpacetimeDB's HTTP API, as the rest of the web service reaches it.
 export function xoConfig(db: string, http: string, github?: GithubApi): XoConfig | null {
   const key = process.env.SPACEHUB_XO_KEY ?? '';
-  if (!key) return null;
+  if (!key) {
+    if ((process.env.SPACEHUB_XO_EXTRA_KEYS ?? '').trim()) console.error('spacehub: SPACEHUB_XO_EXTRA_KEYS is set but SPACEHUB_XO_KEY is not: the xo API stays off');
+    return null;
+  }
   const adminToken = process.env.SPACEHUB_ADMIN_TOKEN ?? '';
   if (!adminToken) throw new Error('SPACEHUB_XO_KEY is set but SPACEHUB_ADMIN_TOKEN is not: the xo API needs the hub admin');
   if (key.length < 32) throw new Error('SPACEHUB_XO_KEY must be at least 32 characters');
-  return { key, adminToken, http, db, ...(github ? { github } : {}) };
+  const extraKeys = extraKeysOf(process.env.SPACEHUB_XO_EXTRA_KEYS ?? '', key);
+  return { key, adminToken, http, db, ...(extraKeys.length ? { extraKeys } : {}), ...(github ? { github } : {}) };
 }
 
-function authorized(req: http.IncomingMessage, key: string) {
+// SPACEHUB_XO_EXTRA_KEYS: more xo servers' keys, comma-separated, each held to
+// the same 32 characters, none repeated and none the main key (one key per server).
+export function extraKeysOf(raw: string, main: string): string[] {
+  const keys = raw.split(',').map(k => k.trim()).filter(Boolean);
+  if (keys.some(k => k.length < 32)) throw new Error('each key in SPACEHUB_XO_EXTRA_KEYS must be at least 32 characters');
+  if (new Set(keys).size !== keys.length || keys.includes(main)) {
+    throw new Error('SPACEHUB_XO_EXTRA_KEYS must not repeat a key or hold SPACEHUB_XO_KEY: give each xo server its own');
+  }
+  return keys;
+}
+
+function authorized(req: http.IncomingMessage, keys: string[]) {
   const m = /^Bearer (.+)$/.exec(req.headers.authorization ?? '');
   if (!m) return false;
   const a = crypto.createHash('sha256').update(m[1]).digest();
-  const b = crypto.createHash('sha256').update(key).digest();
-  return crypto.timingSafeEqual(a, b);
+  // Every key is compared, so the time taken does not say which one matched.
+  let ok = false;
+  for (const key of keys) ok = crypto.timingSafeEqual(a, crypto.createHash('sha256').update(key).digest()) || ok;
+  return ok;
 }
 
 // ---------------------------------------------------------------- routes
@@ -168,7 +189,7 @@ export async function handleXo(cfg: XoConfig | null, req: http.IncomingMessage, 
   const route = new URL(req.url ?? '/', 'http://local').pathname;
   if (!route.startsWith(PREFIX) || !cfg) return false;
   try {
-    if (!authorized(req, cfg.key)) throw new Reply(401, 'missing or wrong xo key');
+    if (!authorized(req, [cfg.key, ...(cfg.extraKeys ?? [])])) throw new Reply(401, 'missing or wrong xo key');
     const m = /^(records|agents)\/([^/]+)$/.exec(route.slice(PREFIX.length));
     if (!m) throw new Reply(404, 'no such route');
     const [, kind, subject] = m;
