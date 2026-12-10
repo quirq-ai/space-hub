@@ -337,6 +337,14 @@ a.overview-tile:hover { border-color: var(--line-strong); text-decoration: none;
 .popover-anchor { position: relative; }
 .popover { position: absolute; right: 0; top: calc(100% + 6px); z-index: 40; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-lg); }
 .popover-title { margin-bottom: 10px; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.share-menu { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.share-field { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.share-label { font-size: 12px; color: var(--text-2); }
+.share-value { display: flex; align-items: center; gap: 6px; width: 100%; }
+.share-value input { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); font: 12px var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace); }
+.share-badge { display: block; }
+.share-note { display: flex; align-items: center; gap: 5px; margin: 0; font-size: 12px; }
+.not-found-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 /* An org owner's choice of GitHub picture. */
 .org-picture p { margin: 0 0 10px; font-size: 12.5px; }
 .org-picture-row { display: flex; gap: 8px; }

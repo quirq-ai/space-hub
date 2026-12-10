@@ -10,12 +10,14 @@ import { Ago, Avatar, AvatarStack, CommandTabs, CopyButton, Empty, Popover, Skel
 import { ActivityStream, HereNow, PageHeader, People, placeOf, Tabs } from "./common";
 import { ChatSection } from "./chat-section";
 import { ExplainChat } from "./explain-chat";
+import { ShareMenu } from "@/components/share-menu";
+import { isMissing, NotFound } from "@/components/not-found";
 
 const KIND_ICON = { personal: <User size={13} />, org: <Building2 size={13} />, agent: <Bot size={13} /> } as Record<string, React.ReactNode>;
 
 /** A builder's profile, an org, or an agent: who they are, what they work on, what they did. */
 export function SpacePage({ name, tab, view, error, me, signIn, seen }: { name: string; tab: "projects" | "agents" | "chat" | "activity" | "people"; view: View<SpaceMeta> | undefined; error: string; me: string | null; signIn: string; seen: Record<string, string> }) {
-  if (!view) return <div className="page">{error ? <Empty icon={<User size={20} />} title={`No space named ${name}`}><p>{error}</p></Empty> : <><div className="profile-skeleton"><span className="skeleton round" style={{ width: 72, height: 72 }} /><SkeletonRows rows={2} avatar={false} /></div><SkeletonRows rows={5} /></>}</div>;
+  if (!view) return <div className="page">{error ? (isMissing(error) ? <NotFound what={name} error={error} signedIn={!!me} signIn={signIn} /> : <Empty icon={<User size={20} />} title={`No space named ${name}`}><p>{error}</p></Empty>) : <><div className="profile-skeleton"><span className="skeleton round" style={{ width: 72, height: 72 }} /><SkeletonRows rows={2} avatar={false} /></div><SkeletonRows rows={5} /></>}</div>;
   const meta = view.meta;
   const projects = [...view.snapshot.directory.entries].sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt));
   const base = placeUrl({ space: name, project: "" });
@@ -33,6 +35,7 @@ export function SpacePage({ name, tab, view, error, me, signIn, seen }: { name: 
       title={<>{meta.displayName}<span className="kind-badge">{KIND_ICON[meta.kind]}{kindLabel(meta.kind)}</span></>}
       subtitle={meta.description || (meta.kind === "agent" ? `An agent of ${meta.parent}` : meta.kind === "org" ? "An org on this hub" : `@${name}`)}
       actions={<>
+        <ShareMenu place={{ space: name, project: "" }} />
         <Popover label="Clone" icon={<Download size={15} />}><div className="popover-title">Clone every project of {name}</div><CommandTabs tabs={[{ label: "spacehub", lines: [`spacehub space clone ${name}`] }]} note={<>Then keep them all in step: <code>spacehub space sync --watch --auto</code></>} /></Popover>
         {meta.kind === "org" && canManage && <Popover label="Invite" icon={<UserPlus size={15} />} width={400}><InviteLink space={name} /></Popover>}
         {meta.kind === "org" && canManage && <Popover label="Picture" icon={<ImageIcon size={15} />} width={380}><OrgPicture name={name} login={meta.githubLogin} /></Popover>}
