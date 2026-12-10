@@ -29,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import type { Conn } from './conn';
 import { findUser } from './conn';
 import { forgetAvatar, handleAvatar } from './avatar';
+import { countPage, REACH } from './reach';
 import { visitorLanding, visitorShowcase } from './visitor';
 import { metaTags, pageMeta, robotsTxt, type PageMeta } from './pagemeta';
 
@@ -186,6 +187,14 @@ export async function handleApp(deps: AppDeps, req: http.IncomingMessage, res: h
     return true;
   }
 
+  // Reach (reach.ts): page views, unfurls and referring sites per day, for hub operators.
+  if (req.method === 'GET' && route === '/-/api/reach') {
+    if (!deps.operator || !(await deps.sessionOf(req)) || !(await deps.operator(req))) return json(res, 403, { error: 'Only hub operators see reach.' }), true;
+    const days = Number(url.searchParams.get('days') ?? 30);
+    json(res, 200, REACH.report(Number.isSafeInteger(days) && days > 0 ? days : 30));
+    return true;
+  }
+
   if (route === '/-/api/chat') {
     if (req.method !== 'POST') return json(res, 405, { error: 'Send chat messages with POST.' }), true;
     if (req.headers['content-type']?.split(';')[0] !== 'application/json') return json(res, 415, { error: 'Send JSON.' }), true;
@@ -256,6 +265,7 @@ export async function handleApp(deps: AppDeps, req: http.IncomingMessage, res: h
       res.end();
       return true;
     }
+    countPage(req, space ? (project ? `${space}/${project}` : space) : '');
     const meta = await pageMeta(deps, req, space, project, process.env, Date.now(), file);
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': APP_CSP, 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' });
     res.end(appPage(deps.dir, meta.title, meta));
