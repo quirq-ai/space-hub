@@ -9,6 +9,8 @@ import { DepsTab } from "./deps";
 import { FilesTab, isChannel } from "./files";
 import { GoalChip, GoalPanel } from "./goal";
 import { RawFiles } from "@/components/content-view";
+import { ShareMenu } from "@/components/share-menu";
+import { isMissing, NotFound } from "@/components/not-found";
 
 type ProjectRoute = Extract<Route, { page: "project" }>;
 
@@ -20,14 +22,14 @@ export function ProjectPage({ route, view, error, me, signIn, refresh }: { route
   const tab = route.tab === "commit" || route.tab === "commits" || route.tab === "branches" ? "code" : route.tab;
   const people = meta ? new Set([...meta.owners, ...meta.members, ...meta.collaborators, ...meta.agents]).size : undefined;
   const path = route.tab === "files" ? route.path : "";
-  if (!meta && error) return <div className="page"><PageHeader title={place.project} /><ErrorNote message={error} retry={refresh} /></div>;
+  if (!meta && error) return <div className="page"><PageHeader title={place.project} />{isMissing(error) ? <NotFound what={`${place.space}/${place.project}`} error={error} signedIn={!!me} signIn={signIn} /> : <ErrorNote message={error} retry={refresh} />}</div>;
   const chatty = route.tab === "files" && view && (view.snapshot.file?.format === "json" || (!view.snapshot.file && route.as !== "folder" && isChannel(view.snapshot)));
   return <RawFiles.Provider value={meta ? file => rawUrl(place, meta.defaultBranch, file) : undefined}><div className={`page${chatty ? " page-chat" : ""}`}>
     <PageHeader
       leading={<span className="project-mark"><FolderGit2 size={22} /></span>}
       title={place.project}
       subtitle={meta ? meta.description || undefined : <Skeleton width={220} />}
-      actions={meta ? <Popover label="Clone" icon={<Download size={15} />}><CloneProject place={place} /></Popover> : undefined}>
+      actions={meta ? <><ShareMenu place={place} path={path} /><Popover label="Clone" icon={<Download size={15} />}><CloneProject place={place} /></Popover></> : undefined}>
       {meta ? <ProjectStrip place={place} meta={meta} /> : <div className="meta-strip"><Skeleton width={360} height={14} /></div>}
     </PageHeader>
     <Tabs active={tab} tabs={[
