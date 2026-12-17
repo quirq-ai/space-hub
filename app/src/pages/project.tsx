@@ -1,7 +1,7 @@
-import { Bot, Boxes, Download, FolderGit2, GitBranch, HardDrive } from "lucide-react";
-import { placeUrl, rawUrl, size, type Place, type ProjectMeta, type View } from "@/api";
+import { Bot, Boxes, CloudDownload, Download, FolderGit2, GitBranch, HardDrive } from "lucide-react";
+import { placeUrl, rawUrl, size, type ImportInfo, type Place, type ProjectMeta, type View } from "@/api";
 import { hashOf, onLink, type Route } from "@/router";
-import { Ago, Avatar, AvatarStack, CommandTabs, ErrorNote, Popover, Skeleton } from "@/ui/primitives";
+import { Ago, Avatar, AvatarStack, CommandTabs, Empty, ErrorNote, Popover, Skeleton } from "@/ui/primitives";
 import { ActivityStream, HereNow, PageHeader, People, placeOf, Tabs } from "./common";
 import { ChatSection } from "./chat-section";
 import { BranchesTab, CodeTab, CommitTab, CommitsTab } from "./code";
@@ -23,6 +23,8 @@ export function ProjectPage({ route, view, error, me, signIn, refresh }: { route
   const people = meta ? new Set([...meta.owners, ...meta.members, ...meta.collaborators, ...meta.agents]).size : undefined;
   const path = route.tab === "files" ? route.path : "";
   if (!meta && error) return <div className="page"><PageHeader title={place.project} />{isMissing(error) ? <NotFound what={`${place.space}/${place.project}`} error={error} signedIn={!!me} signIn={signIn} /> : <ErrorNote message={error} retry={refresh} />}</div>;
+  // A first import that has pushed no branch yet: Files and Code have nothing to show, so they say why.
+  const importing = meta?.import?.status === "running" && !meta.head ? meta.import : null;
   const chatty = route.tab === "files" && view && (view.snapshot.file?.format === "json" || (!view.snapshot.file && route.as !== "folder" && isChannel(view.snapshot)));
   return <RawFiles.Provider value={meta ? file => rawUrl(place, meta.defaultBranch, file) : undefined}><div className={`page${chatty ? " page-chat" : ""}`}>
     <PageHeader
@@ -40,9 +42,11 @@ export function ProjectPage({ route, view, error, me, signIn, refresh }: { route
       { key: "activity", label: "Activity", href: base + "#" + hashOf("activity"), count: meta?.activity.length || undefined },
       { key: "people", label: "Contributors", href: base + "#" + hashOf("people"), count: people },
     ]} />
+    {meta?.import && <ImportNote place={place} info={meta.import} />}
+    {importing && (route.tab === "files" || route.tab === "code") && <Empty icon={<CloudDownload size={20} />} title="Importing from GitHub"><p>The files appear here when the first branch arrives.</p></Empty>}
     {meta?.goal && route.tab === "files" && !path && !chatty && <GoalPanel place={place} goal={meta.goal} canWrite={meta.canWrite} />}
-    {route.tab === "files" && <FilesTab place={place} path={route.path} as={route.as} view={view} error={error} me={me} signIn={signIn} refresh={refresh} />}
-    {meta && route.tab === "code" && <CodeTab place={place} ref={route.ref} path={route.path} defaultBranch={meta.defaultBranch} />}
+    {route.tab === "files" && !importing && <FilesTab place={place} path={route.path} as={route.as} view={view} error={error} me={me} signIn={signIn} refresh={refresh} />}
+    {meta && route.tab === "code" && !importing && <CodeTab place={place} ref={route.ref} path={route.path} defaultBranch={meta.defaultBranch} />}
     {meta && route.tab === "commits" && <CommitsTab place={place} ref={route.ref} path={route.path} num={route.num} defaultBranch={meta.defaultBranch} />}
     {route.tab === "commit" && <CommitTab place={place} oid={route.oid} />}
     {route.tab === "deps" && <DepsTab place={place} />}
@@ -54,6 +58,24 @@ export function ProjectPage({ route, view, error, me, signIn, refresh }: { route
       <Contributors place={place} meta={meta} />
     </>}
   </div></RawFiles.Provider>;
+}
+
+/**
+ * A GitHub import or sync that is running, failed or was interrupted (a finished one says nothing). The
+ * project's meta is re-read every few seconds, so this follows the import live and goes away when it is done.
+ */
+function ImportNote({ place, info }: { place: Place; info: ImportInfo }) {
+  const source = <a href={info.source} target="_blank" rel="noreferrer">{info.source.replace(/^https:\/\//, "")}</a>;
+  if (info.status === "running") return <div className="import-note" role="status">
+    <span className="import-spinner" aria-hidden="true" />
+    <span><strong>Importing from {source}</strong> <span className="quiet">{info.message}</span><br /><span className="quiet">Started <Ago iso={info.startedAt} />. Big repositories take a few minutes; this page follows along.</span></span>
+  </div>;
+  if (info.status !== "failed" && info.status !== "interrupted") return null;
+  const why = info.status === "failed" ? info.message : "The import was interrupted.";
+  return <div className="error-note" role="alert">
+    <span><strong>Import from {source} failed.</strong> {why}</span>
+    {info.canRetry && <form method="post" action={`/-/sync/${encodeURIComponent(place.space)}/${encodeURIComponent(place.project)}`}><button type="submit">Try again</button></form>}
+  </div>;
 }
 
 /** Everyone who may push here, humans and agents, each saying why. */

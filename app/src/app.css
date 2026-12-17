@@ -46,6 +46,12 @@
 .error-note { display: flex; align-items: center; gap: 12px; margin: 10px 0; padding: 10px 14px; border-radius: var(--radius); background: var(--red-soft); color: var(--red); font-size: 13px; }
 .error-note span { flex: 1; }
 .error-note button { border: 1px solid currentColor; border-radius: 6px; background: none; color: inherit; padding: 3px 9px; cursor: pointer; font-size: 12px; }
+.error-note form { margin: 0; }
+.import-note { display: flex; align-items: flex-start; gap: 12px; margin: 10px 0; padding: 10px 14px; border-radius: var(--radius); background: var(--accent-soft); color: var(--text); font-size: 13px; line-height: 1.5; }
+.import-note a { color: inherit; }
+.import-spinner { flex: none; width: 14px; height: 14px; margin-top: 3px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: import-spin .8s linear infinite; }
+@keyframes import-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .import-spinner { animation: none; } }
 .badge { margin-left: 8px; padding: 1px 7px; border-radius: 10px; background: var(--fill); color: var(--text-2); font-size: 11px; font-weight: 500; }
 .badge.warn { background: var(--amber-soft); color: var(--amber); }
 
@@ -203,7 +209,27 @@ a.label:hover { text-decoration: none; filter: brightness(.96); }
 .code-tab { display: grid; gap: 12px; padding-bottom: 8px; }
 .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .ref-picker { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--panel); color: var(--text-2); }
-.ref-picker select { max-width: 200px; height: 28px; border: 0; outline: none; background: none; color: var(--text); font: 500 13px var(--font); cursor: pointer; }
+.ref-menu { position: relative; flex: none; }
+button.ref-picker { padding: 0 8px 0 10px; font: 500 13px var(--font); color: var(--text); cursor: pointer; }
+button.ref-picker:hover, button.ref-picker[aria-expanded="true"] { background: var(--hover); }
+button.ref-picker svg { color: var(--text-2); flex: none; }
+.ref-current { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 40; display: grid; gap: 8px; width: min(340px, calc(100vw - 32px)); padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); box-shadow: var(--shadow-lg); }
+.ref-pop-title { padding: 2px 4px; font-weight: 600; font-size: 13px; }
+.ref-filter { width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--bg); color: var(--text); font: 13px var(--font); outline: none; }
+.ref-filter:focus { border-color: var(--accent); }
+.ref-kinds { justify-self: start; }
+.ref-count { margin-left: 6px; color: var(--text-3); font-size: 11px; }
+.ref-list { max-height: 300px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.ref-list li { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.ref-list li.active { background: var(--hover); }
+.ref-list li[aria-selected="true"] .ref-name { font-weight: 600; }
+.ref-check { display: inline-flex; width: 14px; flex: none; color: var(--accent-text); }
+.ref-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 12.5px; }
+.ref-list .badge { margin-left: 0; flex: none; }
+.ref-when { flex: none; font-size: 12px; }
+.ref-none { margin: 6px 4px; font-size: 13px; }
+.ref-all { padding: 8px 4px 2px; border-top: 1px solid var(--line); font-size: 13px; }
 .path-crumbs { font-size: 14px; overflow-wrap: anywhere; }
 .path-crumbs a { font-weight: 500; }
 .panel { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); overflow: hidden; }

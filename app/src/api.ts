@@ -30,6 +30,14 @@ export type ProjectMeta = {
   collaborators: string[]; here: Here[]; activity: ActivityItem[]; activityTotal?: number; goal: SpaceGoal | null;
   /** A repo room (/gh/<owner>/<repo>): its repository, caps and questions. */
   room?: RoomInfo;
+  /** Its GitHub import or sync, if one was ever started; absent from hubs older than this field. */
+  import?: ImportInfo | null;
+};
+/** A GitHub import or sync into a project; "interrupted" is a run that went quiet for an hour. */
+export type ImportInfo = {
+  source: string; status: "running" | "done" | "failed" | "interrupted"; message: string; startedAt: string; updatedAt: string;
+  /** The viewer may start it again (POST /-/sync/<space>/<project>). */
+  canRetry: boolean;
 };
 export type RoomQuestion = { id: string; kind: string; asker: string; state: "waiting" | "claimed" | "answered" | "unclaimed"; agent: string; askedAt: string };
 export type RoomInfo = {
