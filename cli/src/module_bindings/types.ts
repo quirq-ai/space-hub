@@ -179,6 +179,24 @@ export const ProjectSize = __t.object("ProjectSize", {
 });
 export type ProjectSize = __Infer<typeof ProjectSize>;
 
+export const Question = __t.object("Question", {
+  key: __t.string(),
+  id: __t.string(),
+  projectId: __t.u64(),
+  project: __t.string(),
+  space: __t.string(),
+  conversation: __t.string(),
+  kind: __t.string(),
+  asker: __t.string(),
+  content: __t.string(),
+  status: __t.string(),
+  agent: __t.string(),
+  askedAt: __t.timestamp(),
+  claimedAt: __t.timestamp(),
+  answeredAt: __t.timestamp(),
+});
+export type Question = __Infer<typeof Question>;
+
 export const RefSync = __t.object("RefSync", {
   key: __t.string(),
   projectId: __t.u64(),
@@ -236,6 +254,19 @@ export const SpaceGithub = __t.object("SpaceGithub", {
 });
 export type SpaceGithub = __Infer<typeof SpaceGithub>;
 
+export const SpaceInvite = __t.object("SpaceInvite", {
+  code: __t.string(),
+  space: __t.string(),
+  role: __t.string(),
+  createdBy: __t.string(),
+  createdAt: __t.timestamp(),
+  expiresAt: __t.u64(),
+  maxUses: __t.u32(),
+  uses: __t.u32(),
+  revoked: __t.bool(),
+});
+export type SpaceInvite = __Infer<typeof SpaceInvite>;
+
 export const SpaceLink = __t.object("SpaceLink", {
   space: __t.string(),
   source: __t.string(),
@@ -247,24 +278,6 @@ export const SpaceLink = __t.object("SpaceLink", {
   projects: __t.u32(),
 });
 export type SpaceLink = __Infer<typeof SpaceLink>;
-
-export const Question = __t.object("Question", {
-  key: __t.string(),
-  id: __t.string(),
-  projectId: __t.u64(),
-  project: __t.string(),
-  space: __t.string(),
-  conversation: __t.string(),
-  kind: __t.string(),
-  asker: __t.string(),
-  content: __t.string(),
-  status: __t.string(),
-  agent: __t.string(),
-  askedAt: __t.timestamp(),
-  claimedAt: __t.timestamp(),
-  answeredAt: __t.timestamp(),
-});
-export type Question = __Infer<typeof Question>;
 
 export const SpaceRole = __t.object("SpaceRole", {
   id: __t.u64(),

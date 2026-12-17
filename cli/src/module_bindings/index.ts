@@ -37,14 +37,17 @@ import {
 import AcceptSpaceInviteReducer from "./accept_space_invite_reducer";
 import AddProjectMemberReducer from "./add_project_member_reducer";
 import AddSpaceMemberReducer from "./add_space_member_reducer";
+import AnswerQuestionReducer from "./answer_question_reducer";
 import AppendChatReducer from "./append_chat_reducer";
+import AskQuestionReducer from "./ask_question_reducer";
 import ClaimAdminReducer from "./claim_admin_reducer";
-import CreateSpaceInviteReducer from "./create_space_invite_reducer";
+import ClaimQuestionReducer from "./claim_question_reducer";
 import ConnectAgentReducer from "./connect_agent_reducer";
 import CreateAgentReducer from "./create_agent_reducer";
 import CreateOrgReducer from "./create_org_reducer";
 import CreateProjectReducer from "./create_project_reducer";
 import CreateProjectFromTemplateReducer from "./create_project_from_template_reducer";
+import CreateSpaceInviteReducer from "./create_space_invite_reducer";
 import DeleteAgentReducer from "./delete_agent_reducer";
 import DeleteBuilderReducer from "./delete_builder_reducer";
 import DeleteOrgReducer from "./delete_org_reducer";
@@ -54,7 +57,9 @@ import EditProjectReducer from "./edit_project_reducer";
 import EditSpaceReducer from "./edit_space_reducer";
 import FinishObjectReducer from "./finish_object_reducer";
 import GithubLinkBuilderReducer from "./github_link_builder_reducer";
+import InterruptImportsReducer from "./interrupt_imports_reducer";
 import LinkSpaceReducer from "./link_space_reducer";
+import OpenRepoRoomReducer from "./open_repo_room_reducer";
 import PutChunkReducer from "./put_chunk_reducer";
 import PutObjectsReducer from "./put_objects_reducer";
 import RecordRefSyncReducer from "./record_ref_sync_reducer";
@@ -62,19 +67,15 @@ import RegisterUserReducer from "./register_user_reducer";
 import RemoveProjectMemberReducer from "./remove_project_member_reducer";
 import RemoveSpaceMemberReducer from "./remove_space_member_reducer";
 import RequestSyncReducer from "./request_sync_reducer";
+import RevokeSpaceInvitesReducer from "./revoke_space_invites_reducer";
 import RunnerAddReducer from "./runner_add_reducer";
 import RunnerDeleteReducer from "./runner_delete_reducer";
 import RunnerUpdateReducer from "./runner_update_reducer";
-import RevokeSpaceInvitesReducer from "./revoke_space_invites_reducer";
 import SetAccountsReducer from "./set_accounts_reducer";
 import SetLinkStatusReducer from "./set_link_status_reducer";
 import SetProjectBuilderReducer from "./set_project_builder_reducer";
 import SetSpaceGithubReducer from "./set_space_github_reducer";
 import StartChatReducer from "./start_chat_reducer";
-import OpenRepoRoomReducer from "./open_repo_room_reducer";
-import AskQuestionReducer from "./ask_question_reducer";
-import ClaimQuestionReducer from "./claim_question_reducer";
-import AnswerQuestionReducer from "./answer_question_reducer";
 import StartImportReducer from "./start_import_reducer";
 import UnlinkSpaceReducer from "./unlink_space_reducer";
 import UnwatchReducer from "./unwatch_reducer";
@@ -418,12 +419,12 @@ const tablesSchema = __schema({
 
 /** The schema information for all reducers in this module. This is defined the same way as the reducers would have been defined in the server, except the body of the reducer is omitted in code generation. */
 const reducersSchema = __reducers(
+  __reducerSchema("accept_space_invite", AcceptSpaceInviteReducer),
   __reducerSchema("add_project_member", AddProjectMemberReducer),
   __reducerSchema("add_space_member", AddSpaceMemberReducer),
-  __reducerSchema("accept_space_invite", AcceptSpaceInviteReducer),
   __reducerSchema("answer_question", AnswerQuestionReducer),
-  __reducerSchema("ask_question", AskQuestionReducer),
   __reducerSchema("append_chat", AppendChatReducer),
+  __reducerSchema("ask_question", AskQuestionReducer),
   __reducerSchema("claim_admin", ClaimAdminReducer),
   __reducerSchema("claim_question", ClaimQuestionReducer),
   __reducerSchema("connect_agent", ConnectAgentReducer),
@@ -441,6 +442,7 @@ const reducersSchema = __reducers(
   __reducerSchema("edit_space", EditSpaceReducer),
   __reducerSchema("finish_object", FinishObjectReducer),
   __reducerSchema("github_link_builder", GithubLinkBuilderReducer),
+  __reducerSchema("interrupt_imports", InterruptImportsReducer),
   __reducerSchema("link_space", LinkSpaceReducer),
   __reducerSchema("open_repo_room", OpenRepoRoomReducer),
   __reducerSchema("put_chunk", PutChunkReducer),
