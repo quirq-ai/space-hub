@@ -172,6 +172,10 @@ if [ -n "${SPACEHUB_XO_KEY:-}" ] && [ -z "$SPACEHUB_ADMIN_TOKEN" ]; then
   exit 1
 fi
 spacetime --root-dir "$ROOT" call --server "http://$INTERNAL" "$DB" set_accounts "\"$ACCOUNTS\"" >/dev/null
+# Imports run only inside the web service, which is not running yet: one still
+# marked running was cut off when the hub last stopped. Mark it failed, so its
+# page offers Try again at once.
+spacetime --root-dir "$ROOT" call --server "http://$INTERNAL" "$DB" interrupt_imports >/dev/null
 
 # Ready: hand the public port to the allowlist proxy.
 kill -TERM "$proxy" 2>/dev/null || true

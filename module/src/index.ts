@@ -34,7 +34,7 @@
 import { schema, table, t, Router, SenderError, SyncResponse, type InferSchema, type ReducerCtx } from 'spacetimedb/server';
 import { Identity, Timestamp } from 'spacetimedb';
 import { Sha1, objectHeader } from './sha1';
-import { CHUNK_SIZE, PRESENCE_STALE_SECONDS, commitParents, inSpace, memberKey, objectKey, ownsSpace, projectFor, readObject, refKey, roleKey, spaceFor } from './store';
+import { CHUNK_SIZE, PRESENCE_STALE_SECONDS, commitParents, importStale, isImportStatus, inSpace, memberKey, objectKey, ownsSpace, projectFor, readObject, refKey, roleKey, spaceFor } from './store';
 import { renderUi } from './ui';
 import { ApiError, parseQuery, renderApi, templateFiles } from './workspace';
 import { addFiles, appendTurns, type NewObject } from './chat';
@@ -604,7 +604,6 @@ function validRefName(name: string) {
 }
 
 const textDecoder = new TextDecoder('utf-8');
-const IMPORT_STALE_MICROS = 3_600_000_000n;
 
 interface ActivityIn {
   kind: string;
@@ -637,7 +636,7 @@ function logActivity(ctx: Ctx, e: ActivityIn) {
 // one; the import's own events summarize them.
 function importing(ctx: Ctx, projectId: bigint) {
   const row = ctx.db.projectImport.projectId.find(projectId);
-  return !!row && row.status === 'running' && ctx.timestamp.microsSinceUnixEpoch - row.updatedAt.microsSinceUnixEpoch < IMPORT_STALE_MICROS;
+  return !!row && row.status === 'running' && !importStale(secondsOf(ctx.timestamp), secondsOf(row.updatedAt));
 }
 
 // First line of a commit's (or annotated tag's) message.
@@ -1946,7 +1945,7 @@ export const startImport = spacetimedb.reducer(
     const sp = requireProjectAdmin(ctx, fullName);
     if (!GITHUB_SOURCE.test(source)) throw new SenderError('only https://github.com/<owner>/<repo> can be imported');
     const row = ctx.db.projectImport.projectId.find(sp.id);
-    if (row && row.status === 'running' && ctx.timestamp.microsSinceUnixEpoch - row.updatedAt.microsSinceUnixEpoch < IMPORT_STALE_MICROS) {
+    if (row && row.status === 'running' && !importStale(secondsOf(ctx.timestamp), secondsOf(row.updatedAt))) {
       throw new SenderError('an import into this project is already running');
     }
     const next = { projectId: sp.id, source, status: 'running', message: 'starting', startedAt: ctx.timestamp, updatedAt: ctx.timestamp };
@@ -1963,7 +1962,7 @@ export const updateImport = spacetimedb.reducer(
   (ctx, { project: fullName, status, message }) => {
     fullName = projectFor(ctx.db, fullName);
     const sp = requireProjectAdmin(ctx, fullName);
-    if (!['running', 'done', 'failed'].includes(status)) throw new SenderError(`invalid import status "${status}"`);
+    if (!isImportStatus(status)) throw new SenderError(`invalid import status "${status}"`);
     const row = ctx.db.projectImport.projectId.find(sp.id);
     if (!row) throw new SenderError(`no import recorded for "${fullName}"`);
     ctx.db.projectImport.projectId.update({ ...row, status, message: message.slice(0, 2000), updatedAt: ctx.timestamp });
@@ -1972,6 +1971,21 @@ export const updateImport = spacetimedb.reducer(
     if (status === 'failed') logActivity(ctx, { ...base, kind: 'import_failed' });
   }
 );
+
+// Close imports a restart cut off. Imports run only inside the web service, so
+// one still marked running when the hub starts, before the web service does
+// (docker/server-entrypoint.sh), died with the last run: mark it failed, so its
+// page offers Try again at once instead of waiting IMPORT_STALE_SECONDS.
+export const interruptImports = spacetimedb.reducer(ctx => {
+  requireAdmin(ctx);
+  const message = 'the hub restarted during the import';
+  for (const row of [...ctx.db.projectImport.iter()]) {
+    if (row.status !== 'running') continue;
+    ctx.db.projectImport.projectId.update({ ...row, status: 'failed', message, updatedAt: ctx.timestamp });
+    const sp = ctx.db.project.id.find(row.projectId);
+    if (sp) logActivity(ctx, { kind: 'import_failed', projectId: sp.id, path: sp.fullName, subject: row.source, text: message });
+  }
+});
 
 // The web UI. Behind the server image's proxy every page lands here with
 // the original request URI in X-Spacehub-Uri; see ui.ts for the pages.

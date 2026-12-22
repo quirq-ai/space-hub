@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Code2, File, FileText, Folder, GitBranch, GitCommitHorizontal, Link2, Tag } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Code2, File, FileText, Folder, GitBranch, GitCommitHorizontal, Link2, Tag } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { remarkHtmlAsText } from "@/lib/markdown";
@@ -12,15 +12,71 @@ import { Ago, Avatar, CopyButton, Empty, ErrorNote, Skeleton, SkeletonRows, Skel
 
 const href = (place: Place, tab: string, params: Record<string, string | number | undefined>) => placeUrl(place, hashOf(tab, params));
 
+/**
+ * The branch or tag a code view reads, picked from a menu in the app's own style (the browser's <select> list
+ * ignores the theme): filter by name, branches or tags, the default branch first, then the most recently updated.
+ */
 function RefPicker({ place, current, tab, path }: { place: Place; current: string; tab: "code" | "commits"; path: string }) {
   const refs = useLive<Refs>(codeUrl(place, "refs"), 10_000);
-  const names = refs.data ? [...refs.data.branches, ...refs.data.tags] : [];
-  return <label className="ref-picker"><GitBranch size={14} />
-    <select aria-label="Branch or tag" value={current} onChange={event => navigate(href(place, tab, { ref: event.target.value, path }))}>
-      {!names.some(ref => ref.name === current) && <option value={current}>{current.length === 40 ? current.slice(0, 7) : current}</option>}
-      {refs.data?.branches.length ? <optgroup label="Branches">{refs.data.branches.map(ref => <option key={ref.name} value={ref.name}>{ref.name}</option>)}</optgroup> : null}
-      {refs.data?.tags.length ? <optgroup label="Tags">{refs.data.tags.map(ref => <option key={ref.name} value={ref.name}>{ref.name}</option>)}</optgroup> : null}
-    </select></label>;
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<"branch" | "tag">("branch");
+  const [filter, setFilter] = useState("");
+  const [active, setActive] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const label = current.length === 40 ? current.slice(0, 7) : current;
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => { if (!box.current?.contains(event.target as Node)) setOpen(false); };
+    addEventListener("mousedown", close);
+    return () => removeEventListener("mousedown", close);
+  }, [open]);
+  const shown = useMemo(() => {
+    const data = refs.data;
+    if (!data) return [];
+    const rows = kind === "branch" ? data.branches : data.tags;
+    const needle = filter.trim().toLowerCase();
+    return rows.filter(ref => !needle || ref.name.toLowerCase().includes(needle))
+      .sort((a, b) => Number(b.name === data.defaultBranch) - Number(a.name === data.defaultBranch) || b.updatedAt.localeCompare(a.updatedAt));
+  }, [refs.data, kind, filter]);
+  useEffect(() => { setActive(0); }, [kind, filter]);
+  useEffect(() => { list.current?.children[active]?.scrollIntoView({ block: "nearest" }); }, [active]);
+  const pick = (name: string) => { setOpen(false); setFilter(""); if (name !== current) navigate(href(place, tab, { ref: name, path })); };
+  const toggle = () => {
+    if (!open) setKind(refs.data?.tags.some(ref => ref.name === current) ? "tag" : "branch");
+    setOpen(value => !value);
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === "Escape") { event.preventDefault(); setOpen(false); }
+    else if (event.key === "ArrowDown") { event.preventDefault(); setActive(i => Math.min(i + 1, shown.length - 1)); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); setActive(i => Math.max(i - 1, 0)); }
+    else if (event.key === "Enter" && shown[active]) { event.preventDefault(); pick(shown[active].name); }
+  };
+  const counts = { branch: refs.data?.branches.length ?? 0, tag: refs.data?.tags.length ?? 0 };
+  return <div className="ref-menu" ref={box} onKeyDown={open ? onKey : undefined}>
+    <button type="button" className="ref-picker" aria-haspopup="listbox" aria-expanded={open} title={current} onClick={toggle}>
+      {refs.data?.tags.some(ref => ref.name === current) ? <Tag size={14} /> : <GitBranch size={14} />}<span className="ref-current">{label}</span><ChevronDown size={14} />
+    </button>
+    {open && <div className="ref-pop" role="dialog" aria-label="Switch branches or tags">
+      <div className="ref-pop-title">Switch branches/tags</div>
+      <input className="ref-filter" autoFocus placeholder={kind === "branch" ? "Find a branch…" : "Find a tag…"} value={filter} onChange={event => setFilter(event.target.value)} aria-label="Filter" />
+      <div className="segmented ref-kinds" role="tablist">
+        {(["branch", "tag"] as const).map(k => <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? "on" : undefined} onClick={() => setKind(k)}>
+          {k === "branch" ? "Branches" : "Tags"}<span className="ref-count">{counts[k]}</span></button>)}
+      </div>
+      {!refs.data ? <SkeletonRows rows={4} /> : shown.length ? <ul className="ref-list" role="listbox" ref={list} aria-label={kind === "branch" ? "Branches" : "Tags"}>
+        {shown.map((ref, i) => <li key={ref.name} role="option" aria-selected={ref.name === current} className={i === active ? "active" : undefined}
+          onMouseEnter={() => setActive(i)} onClick={() => pick(ref.name)}>
+          <span className="ref-check">{ref.name === current && <Check size={14} />}</span>
+          <span className="ref-name">{ref.name}</span>
+          {ref.name === refs.data!.defaultBranch && <span className="badge">default</span>}
+          {ref.diverged && <span className="badge warn" title="Differs from GitHub; kept here">diverged</span>}
+          <span className="ref-when quiet">{ref.commit ? <Ago iso={ref.commit.time} /> : null}</span>
+        </li>)}
+      </ul> : <p className="ref-none quiet">{filter ? `Nothing matches “${filter}”.` : kind === "branch" ? "No branches yet." : "No tags yet."}</p>}
+      {kind === "branch" && <a className="ref-all" href={placeUrl(place, hashOf("branches"))} onClick={event => { setOpen(false); onLink(event); }}>View all branches</a>}
+    </div>}
+  </div>;
 }
 
 function CommitLine({ place, commit, label }: { place: Place; commit: CommitSummary; label?: string }) {

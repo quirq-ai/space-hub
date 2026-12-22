@@ -26,7 +26,7 @@
 // SpacetimeDB (/v1/database/<db>/route/ui?p=<path>) links stay as ?p=<path>.
 // Sign-in state comes from a display-only cookie; every write goes through
 // the web service (/-/...), which checks the real session.
-import { PRESENCE_STALE_SECONDS, inSpace, objectSize, ownsSpace, readObject, readObjectRange, spaceFor, type Db } from './store';
+import { PRESENCE_STALE_SECONDS, importStale, inSpace, objectSize, ownsSpace, readObject, readObjectRange, spaceFor, type Db } from './store';
 import { DELETE, INSERT, diffLines, toHunks } from './diff';
 import { renderMarkdown, type Resolve } from './markdown';
 import { esc, PAGE_CSP, shell, type Current } from './style';
@@ -639,7 +639,7 @@ export class Renderer {
     const row = this.importRow(sp);
     if (!row) return '';
     const source = `<a href="${esc(row.source)}">${esc(row.source.replace(/^https:\/\//, ''))}</a>`;
-    const stale = this.now - seconds(row.updatedAt) > 3600;
+    const stale = importStale(this.now, seconds(row.updatedAt));
     if (row.status === 'running' && !stale) {
       this.refreshing = true;
       return `<div class="banner"><b>Importing from ${source}</b> <span class="muted">${esc(row.message)}</span><br><span class="muted">Started ${this.ago(seconds(row.startedAt))}. This page refreshes on its own.</span></div>`;

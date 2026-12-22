@@ -412,4 +412,41 @@ describe('agents', () => {
     expect(top.level === 'hub' ? top.agentList.map(a => [a.name, a.parent, a.description, a.spaces]) : []).toEqual([['helper', 'alice', '', ['quirq']], ['scout', 'quirq', 'reads the web', []]]);
     void db;
   });
+
+  it("tells the app about a project's GitHub import: running, failed, interrupted, done", () => {
+    const { db, call, alice, project } = hub();
+    const meta = (viewer: string | null, late = 0) => {
+      const row = db.projectImport.projectId.find(project().id);
+      const now = (row ? Number(row.updatedAt.microsSinceUnixEpoch / 1_000_000n) : 1_800_000_100) + late;
+      return workspace(db, { query: new Map([['space', 'quirq'], ['project', 'quirq']]), viewer, now }).meta as Extract<Meta, { level: 'project' }>;
+    };
+    expect(meta('alice').import).toBeNull();
+    call(alice, mod.startImport, { project: 'quirq/quirq', source: 'https://github.com/quirq-ai/space-hub' });
+    expect(meta('alice').import).toMatchObject({ source: 'https://github.com/quirq-ai/space-hub', status: 'running', message: 'starting', canRetry: true });
+    // Only the space's owners may start it again.
+    expect(meta('bob').import).toMatchObject({ status: 'running', canRetry: false });
+    expect(meta(null).import).toMatchObject({ canRetry: false });
+    // A run that has said nothing for an hour stopped mid-way.
+    expect(meta('alice', 3599).import).toMatchObject({ status: 'running' });
+    expect(meta('alice', 3600).import).toMatchObject({ status: 'interrupted' });
+    call(alice, mod.updateImport, { project: 'quirq/quirq', status: 'failed', message: 'no refs could be pushed' });
+    expect(meta('alice').import).toMatchObject({ status: 'failed', message: 'no refs could be pushed' });
+    call(alice, mod.updateImport, { project: 'quirq/quirq', status: 'done', message: 'imported' });
+    expect(meta('alice', 7200).import).toMatchObject({ status: 'done', message: 'imported' });
+  });
+
+  it('closes imports a restart cut off, as the hub admin only', () => {
+    const { db, call, alice, project } = hub();
+    call(alice, mod.startImport, { project: 'quirq/quirq', source: 'https://github.com/quirq-ai/space-hub' });
+    const admin = as('admin');
+    expect(() => call(alice, mod.interruptImports)).toThrow(/only the hub admin/);
+    call(admin, mod.claimAdmin);
+    call(admin, mod.interruptImports);
+    expect(db.projectImport.projectId.find(project().id)).toMatchObject({ status: 'failed', message: 'the hub restarted during the import' });
+    expect([...db.activity.iter()].filter(e => e.kind === 'import_failed')).toHaveLength(1);
+    // A finished import stays as it was.
+    call(alice, mod.updateImport, { project: 'quirq/quirq', status: 'done', message: 'imported' });
+    call(admin, mod.interruptImports);
+    expect(db.projectImport.projectId.find(project().id)).toMatchObject({ status: 'done' });
+  });
 });

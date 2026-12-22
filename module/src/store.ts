@@ -60,6 +60,21 @@ export function inSpace(db: Db, space: string, actor: string | null): boolean {
 // row this much older belongs to a connection that is gone.
 export const PRESENCE_STALE_SECONDS = 180;
 
+// A GitHub import or sync (the project_import table). The web service runs it
+// and reports every minute while it does (cli/src/web.ts, runJob); one still
+// "running" that has said nothing for IMPORT_STALE_SECONDS stopped mid-way: it
+// may be started again, and pages call it interrupted.
+export const IMPORT_STATUSES = ['running', 'done', 'failed'] as const;
+export type ImportStatus = (typeof IMPORT_STATUSES)[number];
+export const IMPORT_STALE_SECONDS = 3600;
+export function isImportStatus(status: string): status is ImportStatus {
+  return (IMPORT_STATUSES as readonly string[]).includes(status);
+}
+/** A running import that has said nothing for an hour (now and updatedAt in seconds). */
+export function importStale(now: number, updatedAt: number) {
+  return now - updatedAt >= IMPORT_STALE_SECONDS;
+}
+
 export function readObject(db: Db, projectId: bigint, oid: string): { kind: string; data: Uint8Array } | null {
   const row = db.gitObject.key.find(objectKey(projectId, oid));
   if (!row) return null;

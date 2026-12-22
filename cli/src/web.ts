@@ -311,6 +311,10 @@ interface Job {
 }
 
 const queue: Job[] = [];
+// How often a running import says it still is: well inside the hour after
+// which the module counts a quiet one as stopped (IMPORT_STALE_SECONDS in
+// module/src/store.ts, which this bundle does not include).
+const IMPORT_HEARTBEAT_MS = 60_000;
 let running = 0;
 
 // An import or sync of one project, as the builder who asked: the same
@@ -319,15 +323,21 @@ async function runJob(job: Job) {
   await withConn(job.token, async conn => {
     const report = (status: string, message: string) =>
       conn.reducers.updateImport({ project: job.project, status, message }).catch(() => undefined);
+    // Say "still running" while git works (each step can take up to half an
+    // hour), so a long import never looks stopped and is not started twice.
+    let heartbeat: ReturnType<typeof setInterval> | undefined;
     try {
       await report('running', 'copying from GitHub');
+      heartbeat = setInterval(() => void report('running', 'copying from GitHub'), IMPORT_HEARTBEAT_MS);
       const project = (await findProject(conn, job.project)) ?? (() => { throw new Error(`no project ${job.project}`); })();
       const result = await mirrorProject(conn, project, `${job.source}.git`, { SPACEHUB_TOKEN: job.token, SPACEHUB_SERVER: SERVER, SPACEHUB_DB: DB });
+      clearInterval(heartbeat);
       if (result.head && !job.sync) await conn.reducers.editProject({ project: job.project, description: undefined, defaultBranch: result.head }).catch(() => undefined);
       if (result.failed && result.failed === result.refs) throw new Error(`no refs could be pushed`);
       const note = `${result.diverged ? `; ${result.diverged} refs diverged (kept here)` : ''}${result.failed ? `; ${result.failed} refs not pushed` : ''}`;
       await report('done', `${job.sync ? 'synced' : 'imported'}${note}`);
     } catch (err) {
+      clearInterval(heartbeat);
       await report('failed', errorMessage(err).slice(-500));
     }
   }).catch(err => process.stderr.write(`spacehub-web: import of ${job.project} could not report: ${errorMessage(err)}\n`));

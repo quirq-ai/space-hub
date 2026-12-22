@@ -13,7 +13,7 @@
 //
 // Reads come straight from the tables, so nothing is cached and every answer
 // is current. Writes go through the append_chat reducer (chat.ts).
-import { PRESENCE_STALE_SECONDS, inSpace, objectKey, readObject, refKey, spaceFor, type Db } from './store';
+import { PRESENCE_STALE_SECONDS, importStale, inSpace, isImportStatus, objectKey, ownsSpace, readObject, refKey, spaceFor, type Db } from './store';
 import { Sha1 } from './sha1';
 import { CodeError, README_BYTES, commitView, commitsView, filesView, refsView, treeView } from './code';
 import { DEPS_FILE, depsText, depsView, parseDeps } from './deps';
@@ -205,7 +205,24 @@ export type Meta =
       goal: SpaceGoal | null;
       /** A repo room (explain.ts): its repository, caps and questions; absent elsewhere. */
       room?: RoomInfo;
+      /** The project's GitHub import or sync, if one was ever started (importOf). */
+      import: ImportInfo | null;
     };
+
+/**
+ * A GitHub import or sync into a project, as the web service reports it
+ * (cli/src/web.ts runJob). "interrupted" is a run that has said nothing for an
+ * hour: the web service stopped mid-way, as the module's own page tells it.
+ */
+export interface ImportInfo {
+  source: string;
+  status: 'running' | 'done' | 'failed' | 'interrupted';
+  message: string;
+  startedAt: string;
+  updatedAt: string;
+  /** The viewer may start it again (POST /-/sync/<space>/<project>): the space's owners. */
+  canRetry: boolean;
+}
 
 export interface RoomQuestion {
   id: string;
@@ -798,8 +815,18 @@ function projectLevel(db: Db, project: Project, requested: string, viewer: strin
       ...activity(db, row => row.projectId === project.id),
       goal: goalOf(db, project, rootTree),
       ...(isRoom(db, project) ? { room: roomOf(db, project, viewer, now) } : {}),
+      import: importOf(db, project, viewer, now),
     }
   );
+}
+
+function importOf(db: Db, project: Project, viewer: string | null, now: number): ImportInfo | null {
+  const row = db.projectImport.projectId.find(project.id);
+  if (!row) return null;
+  // An unknown status (only updateImport writes it, and it checks) reads as failed rather than passed on.
+  const known = isImportStatus(row.status) ? row.status : 'failed';
+  const status = known === 'running' && importStale(now, Number(row.updatedAt.microsSinceUnixEpoch / 1_000_000n)) ? 'interrupted' : known;
+  return { source: row.source, status, message: row.message, startedAt: iso(row.startedAt), updatedAt: iso(row.updatedAt), canRetry: ownsSpace(db, project.owner, viewer) };
 }
 
 // ---------------------------------------------------------------- repo rooms
